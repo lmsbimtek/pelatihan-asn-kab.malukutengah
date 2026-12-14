@@ -1656,17 +1656,29 @@ async function adjustExamTime(id,k){
  if(U?.role!=='admin'){toast('Hanya Admin yang dapat mengatur waktu ujian.','err');return}
  const p=DB.users.find(x=>x.id===id&&x.role==='peserta');if(!p)return;
  p.examDurationMs=p.examDurationMs||{};
- const e=p.ex?.[k];
- if(e?.done){toast(L[k]+' sudah dikirim dan dinilai. Untuk menjaga integritas nilai, percobaan yang sudah selesai tidak dibuka ulang. Admin masih dapat mengatur durasi untuk percobaan berikutnya jika fitur pengulangan diaktifkan.','warn');return}
+ p.ex=p.ex||{};
+ const e=p.ex[k]||{};
  const currentDuration=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
- const remaining=e?Math.max(0,Math.ceil((examDeadline(e)-now())/60000)):currentDuration;
- const v=prompt((e?'Sisa waktu baru':'Durasi ujian saat mulai')+' untuk '+L[k]+' (menit). Berlaku untuk peserta yang belum mulai, sedang ujian, atau waktunya habis tetapi belum dikirim. Masukkan 1–240 menit. Jawaban tersimpan tidak dihapus.',String(Math.max(1,remaining)));
+ const remaining=e?.start&&!e?.done?Math.max(0,Math.ceil(((Number(e.deadlineOverride)||(Number(e.start)+(Number(e.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)))-now())/60000)):currentDuration;
+ const v=prompt('Tambah/atur durasi (menit) untuk '+L[k]+' ('+p.nama+'). Berlaku juga jika sudah selesai atau waktu habis. Masukkan 1–240 menit:',String(Math.max(1,remaining||30)));
  if(v===null)return;const mins=Number(v);if(!Number.isInteger(mins)||mins<1||mins>240){toast('Masukkan bilangan bulat antara 1 dan 240 menit.','err');return}
  const stamp=now();
  p.examDurationMs[k]=mins*60000;
- if(e){e.durationMs=mins*60000;e.deadlineOverride=stamp+mins*60000;e.timeAdjustedAt=stamp;e.timeAdjustedBy=U?.username||'admin';e.submitFailed=false;e.submitting=false;e.done=false;}
- p.logs=p.logs||[];p.logs.push({t:stamp,a:`Admin mengatur ${e?'sisa waktu':'durasi awal'} ${L[k]} menjadi ${mins} menit`});
- await persistAdminControl('Pengaturan waktu '+L[k]+' disimpan ('+(e?'sisa waktu':'durasi awal')+' '+mins+' menit).');detail(id)
+ p.ex[k]={...e,start:stamp,end:null,durationMs:mins*60000,deadlineOverride:stamp+mins*60000,e:undefined,timeAdjustedAt:stamp,timeAdjustedBy:U?.username||'admin',submitFailed:false,submitting:false,pendingGrade:false,done:false,finished:false,expired:false,reopenedAt:stamp};
+ delete p.ex[k].e;
+ p.logs=p.logs||[];p.logs.push({t:stamp,a:'Admin mengatur durasi '+L[k]+' menjadi '+mins+' menit (bisa dikerjakan/diubah ulang)'});
+ await persistAdminControl('Pengaturan waktu '+L[k]+' disimpan ('+mins+' menit).');detail(id)
+}
+async function closeExamTimeNow(id,k){
+ if(U?.role!=='admin'){toast('Hanya Admin yang dapat menutup waktu ujian.','err');return}
+ const p=DB.users.find(x=>x.id===id&&x.role==='peserta');if(!p)return;
+ if(!confirm('Tutup waktu '+L[k]+' untuk '+p.nama+' sekarang?'))return;
+ p.ex=p.ex||{};
+ const e=p.ex[k]||{};
+ const stamp=now();
+ p.ex[k]={...e,end:stamp,deadlineOverride:stamp,done:true,finished:true,submitting:false,closedByAdminAt:stamp};
+ p.logs=p.logs||[];p.logs.push({t:stamp,a:'Admin menutup waktu '+L[k]});
+ await persistAdminControl('Waktu '+L[k]+' untuk '+p.nama+' ditutup.');detail(id)
 }
 function detail(id){
  const p=DB.users.find(x=>x.id===id),fs=finalScore(p);
