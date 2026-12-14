@@ -1658,36 +1658,24 @@ async function adjustExamTime(id,k){
  p.examDurationMs=p.examDurationMs||{};
  p.ex=p.ex||{};
  const e=p.ex[k];
- const wasDone=!!e?.done;
- const currentDuration=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
- const remaining=e&&!wasDone?Math.max(0,Math.ceil((examDeadline(e)-now())/60000)):currentDuration;
- const promptLabel=wasDone
-  ? 'Durasi ujian baru (menit) untuk membuka ulang '+L[k]+' yang sudah selesai'
-  : ((e?'Sisa waktu baru':'Durasi ujian saat mulai')+' untuk '+L[k]+' (menit). Berlaku untuk peserta yang belum mulai, sedang ujian, atau waktunya habis tetapi belum dikirim.');
- const v=prompt(promptLabel,String(wasDone?currentDuration:remaining));
+ const currentMins=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
+ const v=prompt('Durasi baru (menit) untuk '+L[k]+' ('+p.nama+'). Berlaku untuk semua peserta (belum mulai, sedang ujian, waktu habis, atau sudah selesai):',String(currentMins||60));
  if(v===null)return;
  const mins=Number(v);
  if(!Number.isFinite(mins)||mins<=0){toast('Masukkan angka menit yang lebih besar dari 0.','err');return}
  const durMs=Math.round(mins*60000);
+ const tNow=now();
  p.examDurationMs[k]=durMs;
- if(wasDone){
-  const reopenTs=now();
-  p.ex[k]={
-   ...(e||{}),
-   done:false,
-   end:null,
-   start:reopenTs,
-   durationMs:durMs,
-   reopenedAt:reopenTs,
-   reopenedBy:U.username||'admin'
-  };
- }else if(e){
-  const tNow=now();
-  e.durationMs=durMs;
-  e.end=null;
-  e.start=tNow;
- }
- log('Atur waktu '+L[k]+' ('+p.nama+') -> '+mins+' menit'+(wasDone?' [dibuka ulang]':''));
+ p.ex[k]={
+  ...(e||{}),
+  done:false,
+  end:null,
+  start:tNow,
+  durationMs:durMs,
+  reopenedAt:tNow,
+  reopenedBy:U.username||'admin'
+ };
+ log('Atur waktu '+L[k]+' ('+p.nama+') -> '+mins+' menit');
  await persistAdminControl('Pengaturan waktu '+L[k]+' untuk '+p.nama+' disimpan ('+mins+' menit).');
  if(typeof render==='function')render();
 }
