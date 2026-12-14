@@ -1656,28 +1656,17 @@ async function adjustExamTime(id,k){
  if(U?.role!=='admin'){toast('Hanya Admin yang dapat mengatur waktu ujian.','err');return}
  const p=DB.users.find(x=>x.id===id&&x.role==='peserta');if(!p)return;
  p.examDurationMs=p.examDurationMs||{};
- p.ex=p.ex||{};
- const e=p.ex[k];
- const currentMins=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
- const v=prompt('Durasi baru (menit) untuk '+L[k]+' ('+p.nama+'). Berlaku untuk semua peserta (belum mulai, sedang ujian, waktu habis, atau sudah selesai):',String(currentMins||60));
- if(v===null)return;
- const mins=Number(v);
- if(!Number.isFinite(mins)||mins<=0){toast('Masukkan angka menit yang lebih besar dari 0.','err');return}
- const durMs=Math.round(mins*60000);
- const tNow=now();
- p.examDurationMs[k]=durMs;
- p.ex[k]={
-  ...(e||{}),
-  done:false,
-  end:null,
-  start:tNow,
-  durationMs:durMs,
-  reopenedAt:tNow,
-  reopenedBy:U.username||'admin'
- };
- log('Atur waktu '+L[k]+' ('+p.nama+') -> '+mins+' menit');
- await persistAdminControl('Pengaturan waktu '+L[k]+' untuk '+p.nama+' disimpan ('+mins+' menit).');
- if(typeof render==='function')render();
+ const e=p.ex?.[k];
+ if(e?.done){toast(L[k]+' sudah dikirim dan dinilai. Untuk menjaga integritas nilai, percobaan yang sudah selesai tidak dibuka ulang. Admin masih dapat mengatur durasi untuk percobaan berikutnya jika fitur pengulangan diaktifkan.','warn');return}
+ const currentDuration=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
+ const remaining=e?Math.max(0,Math.ceil((examDeadline(e)-now())/60000)):currentDuration;
+ const v=prompt((e?'Sisa waktu baru':'Durasi ujian saat mulai')+' untuk '+L[k]+' (menit). Berlaku untuk peserta yang belum mulai, sedang ujian, atau waktunya habis tetapi belum dikirim. Masukkan 1–240 menit. Jawaban tersimpan tidak dihapus.',String(Math.max(1,remaining)));
+ if(v===null)return;const mins=Number(v);if(!Number.isInteger(mins)||mins<1||mins>240){toast('Masukkan bilangan bulat antara 1 dan 240 menit.','err');return}
+ const stamp=now();
+ p.examDurationMs[k]=mins*60000;
+ if(e){e.durationMs=mins*60000;e.deadlineOverride=stamp+mins*60000;e.timeAdjustedAt=stamp;e.timeAdjustedBy=U?.username||'admin';e.submitFailed=false;e.submitting=false;e.done=false;}
+ p.logs=p.logs||[];p.logs.push({t:stamp,a:`Admin mengatur ${e?'sisa waktu':'durasi awal'} ${L[k]} menjadi ${mins} menit`});
+ await persistAdminControl('Pengaturan waktu '+L[k]+' disimpan ('+(e?'sisa waktu':'durasi awal')+' '+mins+' menit).');detail(id)
 }
 function detail(id){
  const p=DB.users.find(x=>x.id===id),fs=finalScore(p);
