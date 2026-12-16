@@ -328,8 +328,8 @@ function mergeParticipantProgress(targetUser,sourceUser){
  });
    tEx.tabs=Math.max(Number(tEx.tabs)||0,Number(sEx.tabs)||0);
    if(Number.isFinite(sEx.start)&&(!Number.isFinite(tEx.start)||sEx.start<tEx.start))tEx.start=sEx.start;
-  }
- });
+  
+ 
  targetUser.mod=targetUser.mod||{};
  ['1','2'].forEach(n=>{
   const tMod=targetUser.mod[n],sMod=sourceUser.mod?.[n];
