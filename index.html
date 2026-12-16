@@ -153,6 +153,10 @@ let CLOUD_TOKEN=null,CLOUD_BUSY=false,CLOUD_TIMER=null;
 const L={tesAwal:'Tes Awal',mod1:'Modul 1 – Kode Etik ASN',kuis1:'Kuis Modul 1',mod2:'Modul 2 – Antikorupsi',kuis2:'Kuis Modul 2',tesAkhir:'Tes Akhir',laporan:'Laporan Saya'};
 function activityLabel(k){return L[k]||k}
 const ORDER=['tesAwal','mod1','kuis1','mod2','kuis2','tesAkhir','laporan'], STEPS=ORDER.slice(0,6);
+ const MENU_TERBATAS = ['tesAwal', 'mod1', 'kuis1', 'mod2', 'kuis2', 'tesAkhir'];
+function menuBebasAkses(key) {
+  return !MENU_TERBATAS.includes(key);
+}
 const DEFAULT_UI={title:'LMS PELATIHAN KODE ETIK DAN ANTIKORUPSI',subtitle:'Sistem Pembelajaran, Kehadiran, dan Evaluasi Pelatihan',brand:'LMS PELATIHAN',brandSub:'Kode Etik dan Antikorupsi',menus:{}};
 function ui(){DB.ui=DB.ui||{};DB.ui.menus=DB.ui.menus||{};return {...DEFAULT_UI,...DB.ui,menus:{...DEFAULT_UI.menus,...DB.ui.menus}}}
 function menuLabel(k,def){return ui().menus[k]||def}
@@ -519,6 +523,8 @@ function isDone(p,st){
 }
 function unlocked(p,st){
  if(p?.menuAccess && Object.prototype.hasOwnProperty.call(p.menuAccess,st)) return p.menuAccess[st]===true;
+ const restricted=['tesAwal','mod1','kuis1','mod2','kuis2','tesAkhir'];
+ if(!restricted.includes(st)) return true;
  const i=ORDER.indexOf(st);if(i<0)return false;if(i===0)return true;
  if(isDone(p,ORDER[i-1]))return true;
  return ORDER.slice(i).some(s=>isDone(p,s));
@@ -1215,14 +1221,41 @@ function openMat(n,id){
  clearInterval(ticker);ticker=setInterval(()=>{m.dur=(m.dur||0)+15;save()},15000);
  if(!wasDone&&isDone(U,'mod'+n)){toast(`Modul ${n} selesai. Kuis Modul ${n} terbuka.`,'ok');log(`Modul ${n} selesai`);if(CLOUD_TOKEN)cloudSave();render()}
 }
+ function selesaiModul(n){
+ const mats=DB.mods[n]||[];
+ U.mod=U.mod||{};
+ const m=U.mod[n]||(U.mod[n]={v:[],dur:0});
+ m.v=m.v||[];
+ mats.forEach(item=>{
+  if(item && item.id && !m.v.includes(item.id)) m.v.push(item.id);
+ });
+ m.done=true;
+ m.last=now();
+ save();
+ log('Menyelesaikan Modul '+n);
+ toast(`Modul ${n} selesai. Kuis Modul ${n} terbuka.`,'ok');
+ if(CLOUD_TOKEN)cloudSave();
+ render();
+}
 function modView(n){
  const mats=DB.mods[n]||[],m=U.mod?.[n]||{v:[]};
  const done=isDone(U,'mod'+n);
- const list=mats.length?mats.map(x=>`<div class="step"><div class="ic">📄</div><div style="flex:1;min-width:160px"><b>${esc(x.title)}</b><div class="muted">${esc(x.desc||'')} · ${esc(x.type)}</div></div><button class="btn sm ${m.v.includes(x.id)?'s':''}" onclick="openMat(${n},'${x.id}')">${m.v.includes(x.id)?'Buka Ulang':'Buka Materi'}</button></div>`).join(''):'<div class="empty">Materi belum tersedia. Hubungi Admin.</div>';
- return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Modul ${n} – ${n==1?'Kode Etik ASN':'Antikorupsi'}</h3>${done?'<span class="badge bg-ok">🟢 Selesai</span>':'<span class="badge bg-w">🟡 Sedang Berlangsung</span>'}</div>
- <div class="muted" style="margin-top:6px">Modul dinyatakan selesai setelah seluruh materi dibuka. Durasi akses: ${dur((m.dur||0)*1000)}</div>
- <div class="bar" style="margin-top:10px"><i style="width:${mats.length?Math.round(mats.filter(x=>m.v.includes(x.id)).length/mats.length*100):0}%"></i></div></div>
- <div class="card">${list}</div><div id="viewer"></div>`;
+ const list=mats.length?mats.map(x=>`<div class="step"><div class="ic">📄</div><div style="flex:1;min-width:160px"><b>${esc(x.title)}</b><div class="muted">${esc(x.desc||'')} · ${esc(x.type||'')}</div></div></div>`).join(''):`<div class="muted">Belum ada materi pada modul ini.</div>`;
+ if(mats.length>0){
+  setTimeout(()=>{
+   const v=document.getElementById('viewer');
+   if(v && !v.innerHTML.trim() && typeof openMat==='function'){
+    openMat(n, mats[0].id);
+   }
+  }, 50);
+ }
+ const btnSelesai=done
+  ? `<span class="badge bg">✓ Selesai</span>`
+  : `<button type="button" class="btn p" onclick="selesaiModul(${n})">Selesai</button>`;
+ return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;"><h3 style="margin:0">Modul ${n} - ${n==1?'Kode Etik ASN':'Antikorupsi'}</h3><div class="row" style="gap:8px;">${done?'<span class="badge bg">Selesai</span>':''}${btnSelesai}</div></div>
+  <div class="muted" style="margin-top:6px">Modul dinyatakan selesai setelah materi dibaca dan tombol Selesai diklik. Durasi akses: ${dur((m.dur||0)*1000)}</div>
+  <div class="bar" style="margin-top:10px"><i style="width:${done?100:(mats.length?Math.round(mats.filter(x=>m.v.includes(x.id)).length/mats.length*100):0)}%"></i></div></div>
+  <div class="card">${list}</div><div id="viewer"></div>`;
 }
 
 /* ============ KUNCI KEGIATAN ============ */
