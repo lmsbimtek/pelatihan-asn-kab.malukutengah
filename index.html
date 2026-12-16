@@ -511,11 +511,10 @@ const quizCompleted=(p,k)=>!!((Array.isArray(p?.kz?.[k]?.att)&&p.kz[k].att.lengt
 const allStepsDone=p=>STEPS.every(s=>isDone(p,s));
 function isDone(p,st){
  if(st==='tesAwal'||st==='tesAkhir')return !!p?.ex?.[st]?.done;
- if(st==='mod1'||st==='mod2'){
-  const n=st.slice(3),m=DB.mods[n]||[];
-  const allViewed=m.length>0&&m.every(x=>(p?.mod?.[n]?.v||[]).includes(x.id));
+if(st==='mod1'||st==='mod2'){
+  const n=st.slice(3);
   const nextQuiz=n==='1'?'kuis1':'kuis2';
-  return allViewed||p?.mod?.[n]?.done===true||quizCompleted(p,nextQuiz)||!!p?.ex?.tesAkhir?.done;
+  return p?.mod?.[n]?.done===true||quizCompleted(p,nextQuiz)||!!p?.ex?.tesAkhir?.done;
  }
  if(st==='kuis1'||st==='kuis2')return quizCompleted(p,st);
  if(st==='laporan')return allStepsDone(p);
@@ -1213,7 +1212,7 @@ function openMat(n,id){
  const wasDone=isDone(U,'mod'+n);
  if(!m.v.includes(id))m.v.push(id);
  const mats=DB.mods[n]||[];
- if(mats.length>0&&mats.every(item=>m.v.includes(item.id)))m.done=true;
+ 
  m.last=now();save();log('Membuka materi: '+x.title);
  if(CLOUD_TOKEN)cloudSave();
  const v=document.getElementById('viewer');
