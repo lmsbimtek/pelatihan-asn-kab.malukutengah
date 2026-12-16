@@ -1269,7 +1269,7 @@ function modView(n){
   : `<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-start;align-items:center;gap:8px;"><button type="button" class="btn p" onclick="selesaiModul(${n})">Selesai</button></div>`;
 
  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Modul ${n} - ${n==1?'Kode Etik ASN':'Antikorupsi'}</h3>${done?'<span class="badge bg">Selesai</span>':''}</div>
-  <div class="muted" style="margin-top:6px">Materi terbuka otomatis. Klik tombol <b>Selesai</b> di pojok kiri bawah jika sudah selesai membaca; materi tetap bisa dibuka kapan saja. Durasi akses: ${dur((m.dur||0)*1000)}</div>
+  <div class="muted" style="margin-top:6px">Materi terbuka otomatis. Klik tombol <b>Selesai</b> di pojok kiri bawah jika sudah selesai membaca; materi tetap bisa dibuka kapan saja.</div>
   <div class="bar" style="margin-top:10px"><i style="width:${done?100:(mats.length?Math.round(mats.filter(x=>m.v.includes(x.id)).length/mats.length*100):0)}%"></i></div></div>
   <div class="card">${list}</div><div id="viewer"></div>${tombolBawahKiri}`;
 }
