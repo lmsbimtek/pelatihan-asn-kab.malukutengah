@@ -293,7 +293,18 @@ function mergeParticipantProgress(targetUser,sourceUser){
  ['tesAwal','tesAkhir'].forEach(k=>{
   const tEx=targetUser.ex[k],sEx=sourceUser.ex?.[k];
   if(!sEx)return;
+  const tRetake=Number(tEx?.retakenAt||0);
+  const sRetake=Number(sEx?.retakenAt||0);
+  if(tRetake>sRetake&&sEx.done&&!tEx?.done){
+   return;
+  }
+  if(sRetake>tRetake&&tEx?.done&&!sEx.done){
+   targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
+   changed=true;
+   return;
+  }
   if(sEx.done&&!tEx?.done){
+   if(tEx?.retakeAllowed&&!sEx.retakenAt)return;
    targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
    changed=true;
   }else if(tEx?.done&&sEx.done){
@@ -308,11 +319,13 @@ function mergeParticipantProgress(targetUser,sourceUser){
   }else if(!tEx){
    targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
    changed=true;
-  }else if(!tEx.done&&!sEx.done){
+  }else if(tEx?.done&&!sEx.done){
    const mergedAns={...normalizeExamAnswers(sEx.ans),...normalizeExamAnswers(tEx.ans)};
    if(Object.keys(mergedAns).length>Object.keys(normalizeExamAnswers(tEx.ans)).length){
     tEx.ans=mergedAns;changed=true;
    }
+  }
+ });
    tEx.tabs=Math.max(Number(tEx.tabs)||0,Number(sEx.tabs)||0);
    if(Number.isFinite(sEx.start)&&(!Number.isFinite(tEx.start)||sEx.start<tEx.start))tEx.start=sEx.start;
   }
