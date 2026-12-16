@@ -1706,19 +1706,15 @@ async function adjustExamTime(id,k){
  p.examDurationMs=p.examDurationMs||{};
  p.ex=p.ex||{};
  const e=p.ex[k]||{};
-  if(e.done||e.submitted){
-    toast('Penambahan waktu tidak berlaku untuk peserta yang sudah mengirim jawaban.','err');
-    return;
-  }
-  const currentDuration=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
-  const remaining=e.start&&!e.done&&!examExpiredFor(p,k)?Math.max(0,Math.ceil(((Number(e.deadlineOverride)||((Number(e.start)+(Number(e.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)))-now())/60000)):currentDuration;
-  const v=prompt('Tambah/atur durasi (menit) untuk '+L[k]+' ('+p.nama+'). Hanya berlaku untuk peserta yang sedang ujian atau waktu habis namun belum mengirim jawaban. Masukkan 1-240 menit:',String(Math.max(1,remaining||30)));
-  if(v===null)return;const mins=Number(v);if(!Number.isInteger(mins)||mins<1||mins>240){toast('Masukkan bilangan bulat antara 1 dan 240 menit.','err');return}
-  const stamp=now();
-  p.examDurationMs[k]=mins*60000;
-  p.ex[k]={...e,start:stamp,end:null,durationMs:mins*60000,deadlineOverride:stamp+mins*60000,e:undefined,timeAdjustedAt:stamp,timeAdjustedBy:U?.username||'admin',submitFailed:false,submitting:false,pendingGrade:false,done:false,finished:false,expired:false,reopenedAt:stamp};
-  delete p.ex[k].e;
-  p.logs=p.logs||[];p.logs.push({t:stamp,a:'Admin mengatur durasi '+L[k]+' menjadi '+mins+' menit (belum kirim jawaban)'});
+ const currentDuration=Math.round((Number(e?.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)/60000);
+ const remaining=e?.start&&!e?.done?Math.max(0,Math.ceil(((Number(e.deadlineOverride)||(Number(e.start)+(Number(e.durationMs)||Number(p.examDurationMs[k])||EXAM_MS)))-now())/60000)):currentDuration;
+ const v=prompt('Tambah/atur durasi (menit) untuk '+L[k]+' ('+p.nama+'). Berlaku juga jika sudah selesai atau waktu habis. Masukkan 1–240 menit:',String(Math.max(1,remaining||30)));
+ if(v===null)return;const mins=Number(v);if(!Number.isInteger(mins)||mins<1||mins>240){toast('Masukkan bilangan bulat antara 1 dan 240 menit.','err');return}
+ const stamp=now();
+ p.examDurationMs[k]=mins*60000;
+ p.ex[k]={...e,start:stamp,end:null,durationMs:mins*60000,deadlineOverride:stamp+mins*60000,e:undefined,timeAdjustedAt:stamp,timeAdjustedBy:U?.username||'admin',submitFailed:false,submitting:false,pendingGrade:false,done:false,finished:false,expired:false,reopenedAt:stamp};
+ delete p.ex[k].e;
+ p.logs=p.logs||[];p.logs.push({t:stamp,a:'Admin mengatur durasi '+L[k]+' menjadi '+mins+' menit (bisa dikerjakan/diubah ulang)'});
  await persistAdminControl('Pengaturan waktu '+L[k]+' disimpan ('+mins+' menit).');detail(id)
 }
 async function closeExamTimeNow(id,k){
@@ -1732,43 +1728,7 @@ async function closeExamTimeNow(id,k){
  p.logs=p.logs||[];p.logs.push({t:stamp,a:'Admin menutup waktu '+L[k]});
  await persistAdminControl('Waktu '+L[k]+' untuk '+p.nama+' ditutup.');detail(id)
 }
-async function retakeTesAkhir(id){
-  if(U?.role!=='admin'){toast('Hanya Admin yang dapat membuka ujian ulang.','err');return}
-  const p=DB.users.find(x=>x.id===id&&x.role==='peserta');if(!p)return;
-  const fs=Number(finalScore(p));
-  if(Number.isNaN(fs)){
-    toast('Nilai akhir peserta belum tersedia.','warn');return;
-  }
-  if(fs>=PASS_MIN){
-    toast('Nilai akhir peserta sudah mencapai standar kelulusan ('+PASS_MIN+').','warn');return;
-  }
-  if(!confirm('Buka Ujian Ulang Tes Akhir untuk '+p.nama+' karena Nilai Akhir ('+fs+') di bawah standar kelulusan ('+PASS_MIN+')?'))return;
-  p.ex=p.ex||{};
-  const e=p.ex['tesAkhir']||{};
-  const stamp=now();
-  p.ex['tesAkhir']={
-    ...e,
-    start:null,
-    end:null,
-    score:null,
-    tabs:0,
-    done:false,
-    finished:false,
-    submitted:false,
-    submitFailed:false,
-    submitting:false,
-    pendingGrade:false,
-    expired:false,
-    deadlineOverride:null,
-    retakeAt:stamp,
-    retakeBy:U?.username||'admin'
-  };
-  p.logs=p.logs||[];
-  p.logs.push({t:stamp,a:'Admin membuka Ujian Ulang Tes Akhir (Nilai Akhir '+fs+' < '+PASS_MIN+')'});
-  await persistAdminControl('Ujian Ulang Tes Akhir dibuka untuk '+p.nama+'.');
-  detail(id);
-}
- function detail(id){
+function detail(id){
  const p=DB.users.find(x=>x.id===id),fs=finalScore(p);
  const info=s=>{const e=p.ex?.[s];if(e){const expired=!e.done&&examExpiredFor(p,s);return[e.end||(expired?examDeadline(e,s,p):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
   if(s.startsWith('mod')){const m=p.mod?.[s.slice(3)];return[m?.last,`Materi dibuka ${m?.v?.length||0} · durasi akses ${dur((m?.dur||0)*1000)}`]}
@@ -1777,7 +1737,7 @@ async function retakeTesAkhir(id){
  modal(`<h3 style="margin-top:0">${esc(p.nama)}</h3><div class="muted">${esc(p.jabatan||'-')} · ${esc(p.instansi)} · ${esc(p.kab)} · ${esc(p.prov)} · @${esc(p.username)}</div>
  <div class="tw" style="margin-top:12px"><table><tr><th>Kegiatan</th><th>Status</th><th>Waktu Terakhir</th><th>Keterangan</th></tr>${STEPS.map(s=>{const i=info(s),expiredExam=(s==='tesAwal'||s==='tesAkhir')&&examExpiredFor(p,s);return `<tr><td>${L[s]}</td><td>${isDone(p,s)?'🟢 Selesai':expiredExam?'🔴 Waktu Ujian Selesai':unlocked(p,s)?'🟡 Berlangsung':'🔒 Terkunci'}</td><td>${fmt(i[0])}</td><td>${esc(i[1])}</td></tr>`}).join('')}</table></div>
  <p><b>Progres:</b> ${prog(p)}% · <b>Kehadiran:</b> ${attPct(p)}% · <b>Nilai Akhir:</b> ${fs??'-'} · <b>Kelulusan Pelatihan:</b> ${finalLulus(p)?'Lulus':'Belum Lulus'}</p>
- <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Kontrol Admin</h4><p>Status akses: <b>${p.adminLocked?'Dikunci Admin':'Aktif'}</b></p><div class="row" style="flex-wrap:wrap"><button class="btn ${p.adminLocked?'g':'d'}" onclick="toggleParticipantLock('${id}')">${p.adminLocked?'Buka Kunci Peserta':'Kunci Peserta'}</button><button class="btn s" onclick="adjustExamTime('${id}','tesAwal')">Atur Waktu Tes Awal</button><button class="btn s" onclick="adjustExamTime('${id}','tesAkhir')">Atur Waktu Tes Akhir</button><button class="btn s" onclick="examScheduleForm('${id}','tesAwal')">Jadwal Tes Awal</button><button class="btn s" onclick="examScheduleForm('${id}','tesAkhir')">Jadwal Tes Akhir</button>${Number(fs)<PASS_MIN?`<button class="btn s" onclick="retakeTesAkhir('${id}')">Ujian Ulang Tes Akhir</button>`:''}</div><p class="muted">Berlaku untuk peserta yang belum ujian (durasi awal), sedang ujian (sisa waktu), atau waktunya habis tetapi belum dikirim. Jawaban tersimpan tidak dihapus. Ujian yang sudah dikirim dan dinilai tidak dibuka ulang.</p></div>
+ <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Kontrol Admin</h4><p>Status akses: <b>${p.adminLocked?'Dikunci Admin':'Aktif'}</b></p><div class="row" style="flex-wrap:wrap"><button class="btn ${p.adminLocked?'g':'d'}" onclick="toggleParticipantLock('${id}')">${p.adminLocked?'Buka Kunci Peserta':'Kunci Peserta'}</button><button class="btn s" onclick="adjustExamTime('${id}','tesAwal')">Atur Waktu Tes Awal</button><button class="btn s" onclick="adjustExamTime('${id}','tesAkhir')">Atur Waktu Tes Akhir</button><button class="btn s" onclick="examScheduleForm('${id}','tesAwal')">Jadwal Tes Awal</button><button class="btn s" onclick="examScheduleForm('${id}','tesAkhir')">Jadwal Tes Akhir</button></div><p class="muted">Berlaku untuk peserta yang belum ujian (durasi awal), sedang ujian (sisa waktu), atau waktunya habis tetapi belum dikirim. Jawaban tersimpan tidak dihapus. Ujian yang sudah dikirim dan dinilai tidak dibuka ulang.</p></div>
  <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Akses Menu Belajar Peserta</h4><p class="muted">Peserta baru mengikuti aturan otomatis LMS. Anda dapat mengatur akses khusus per menu; gunakan tombol berikut untuk mengembalikan peserta ini ke aturan otomatis tanpa menghapus progres atau data.</p><button class="btn s sm" onclick="resetParticipantMenuAccess('${id}')">Kembalikan ke Aturan LMS Otomatis</button><div class="grid" style="margin-top:10px">${ORDER.map(st=>{const explicit=Object.prototype.hasOwnProperty.call(p.menuAccess||{},st);const open=explicit?p.menuAccess[st]:unlocked(p,st);return `<div class="row" style="justify-content:space-between;gap:8px;border:1px solid var(--g);padding:8px;border-radius:8px"><span>${esc(L[st])}<small class="muted" style="display:block">${explicit?'Pengaturan Admin':'Aturan LMS'}</small></span><button class="btn ${open?'d':'g'} s" onclick="toggleParticipantMenu('${id}','${st}')">${open?'Kunci Menu':'Buka Menu'}</button></div>`}).join('')}</div></div>
  <b>Riwayat Aktivitas Terbaru</b><div class="tw"><table>${(p.logs||[]).slice(-20).reverse().map(l=>`<tr><td>${fmt(l.t)}</td><td>${esc(l.a)}</td></tr>`).join('')||'<tr><td>Belum ada aktivitas</td></tr>'}</table></div>
  <div style="text-align:right;margin-top:12px"><button class="btn s" onclick="closeM()">Tutup</button></div>`);
