@@ -501,8 +501,7 @@ async function cloudLogin(username,password){
   if(!DB.users.some(x=>x.username.toLowerCase()===a.profile.username.toLowerCase()))DB.users.push({id:a.profile.id,username:a.profile.username,role:'admin',nama:a.profile.nama,instansi:a.profile.instansi||'',kab:a.profile.kab||'',prov:a.profile.prov||'',pass:null,logs:[],fail:0,lock:0,cloudAuth:true});
   await cloudRequest('lms-data',{action:'save',database:DB});
  }else throw new Error('Data cloud belum diinisialisasi oleh Admin.');
- const u=DB.users.find(x=>String(x.username||'').toLowerCase()===a.profile.username.toLowerCase());if(!u)throw new Error('Profil login tidak ditemukan dalam data LMS cloud.');
- u.cloudAuth=true;u.cloudId=a.profile.id;
+ let u=DB.users.find(x=>String(x.username||'').toLowerCase()===a.profile.username.toLowerCase());if(!u){u={id:a.profile.id,username:a.profile.username,role:a.profile.role||'admin',nama:a.profile.nama||'Administrator',jabatan:a.profile.jabatan||'',instansi:a.profile.instansi||'',kab:a.profile.kab||'',prov:a.profile.prov||''};DB.users=Array.isArray(DB.users)?DB.users:[];DB.users.push(u)} u.cloudAuth=true;u.cloudId=a.profile.id;
  if(u.role==='peserta'&&localUserSnap&&mergeParticipantProgress(u,localUserSnap)){
   try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
   cloudSave();
