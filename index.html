@@ -1378,26 +1378,24 @@ function landing(mode='home'){
 }
 async function doLogin(mode){
  const u=$('#u').value.trim().toLowerCase(),p=$('#p').value,le=$('#le');le.textContent='';
-try{
-    const res=await cloudLogin(u,p);
+ try{
+  const res=await cloudLogin(u,p);
     const r=(res&&res.profile)?res.profile:res;
-    if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.');}
- }
-    U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login cloud berhasil');save();toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');S.v='dash';render();
+    if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.')}
   }catch(cloudErr){
-    CLOUD_TOKEN=null;
-    try{sessionStorage.removeItem(CK)}catch(e){}
-    if([401,403].includes(cloudErr.status)){
-      le.textContent=cloudErr.message||'Username atau password salah.';
-      return;
-    }
-    if(cloudErr.message==='Failed to fetch'){
-      le.textContent='Layanan cloud belum tersedia. Periksa koneksi internet lalu coba lagi.';
-      return;
-    }
-    le.textContent=cloudErr.message||'Gagal login ke cloud. Coba lagi.';
+CLOUD_TOKEN=null;
+  try{sessionStorage.removeItem(CK)}catch(e){}
+  if([401,403].includes(cloudErr.status)){
+    le.textContent=cloudErr.message||'Username atau password salah.';
     return;
   }
+  if(cloudErr.message==='Failed to fetch'){
+    le.textContent='Layanan cloud belum tersedia. Periksa koneksi internet lalu coba lagi.';
+    return;
+  }
+  le.textContent=cloudErr.message||'Gagal login ke cloud. Coba lagi.';
+  return;
+}
 function forgot(m){modal(`<h3 style="margin-top:0">Lupa Password</h3><p>${m==='admin'?'Login sebagai Admin lalu buka menu Pengaturan Akun untuk mengganti password. Jika tidak dapat login, hubungi administrator sistem.':'Silakan hubungi Admin pelatihan untuk mereset password Anda melalui menu Daftar Peserta.'}</p><div style="text-align:right"><button class="btn s" onclick="closeM()">Tutup</button></div>`)}
 async function logout(){
  log('Logout');
