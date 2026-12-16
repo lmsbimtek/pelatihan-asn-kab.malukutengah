@@ -293,18 +293,7 @@ function mergeParticipantProgress(targetUser,sourceUser){
  ['tesAwal','tesAkhir'].forEach(k=>{
   const tEx=targetUser.ex[k],sEx=sourceUser.ex?.[k];
   if(!sEx)return;
-  const tRetake=Number(tEx?.retakenAt||0);
-  const sRetake=Number(sEx?.retakenAt||0);
-  if(tRetake>sRetake&&sEx.done&&!tEx?.done){
-   return;
-  }
-  if(sRetake>tRetake&&tEx?.done&&!sEx.done){
-   targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
-   changed=true;
-   return;
-  }
   if(sEx.done&&!tEx?.done){
-   if(tEx?.retakeAllowed&&!sEx.retakenAt)return;
    targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
    changed=true;
   }else if(tEx?.done&&sEx.done){
@@ -319,17 +308,15 @@ function mergeParticipantProgress(targetUser,sourceUser){
   }else if(!tEx){
    targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
    changed=true;
-  }else if(tEx?.done&&!sEx.done){
+  }else if(!tEx.done&&!sEx.done){
    const mergedAns={...normalizeExamAnswers(sEx.ans),...normalizeExamAnswers(tEx.ans)};
    if(Object.keys(mergedAns).length>Object.keys(normalizeExamAnswers(tEx.ans)).length){
     tEx.ans=mergedAns;changed=true;
    }
-  }
- });
    tEx.tabs=Math.max(Number(tEx.tabs)||0,Number(sEx.tabs)||0);
    if(Number.isFinite(sEx.start)&&(!Number.isFinite(tEx.start)||sEx.start<tEx.start))tEx.start=sEx.start;
-  
- 
+  }
+ });
  targetUser.mod=targetUser.mod||{};
  ['1','2'].forEach(n=>{
   const tMod=targetUser.mod[n],sMod=sourceUser.mod?.[n];
@@ -501,7 +488,8 @@ async function cloudLogin(username,password){
   if(!DB.users.some(x=>x.username.toLowerCase()===a.profile.username.toLowerCase()))DB.users.push({id:a.profile.id,username:a.profile.username,role:'admin',nama:a.profile.nama,instansi:a.profile.instansi||'',kab:a.profile.kab||'',prov:a.profile.prov||'',pass:null,logs:[],fail:0,lock:0,cloudAuth:true});
   await cloudRequest('lms-data',{action:'save',database:DB});
  }else throw new Error('Data cloud belum diinisialisasi oleh Admin.');
- let u=DB.users.find(x=>String(x.username||'').toLowerCase()===a.profile.username.toLowerCase());if(!u){u={id:a.profile.id,username:a.profile.username,role:a.profile.role||'admin',nama:a.profile.nama||'Administrator',jabatan:a.profile.jabatan||'',instansi:a.profile.instansi||'',kab:a.profile.kab||'',prov:a.profile.prov||''};DB.users=Array.isArray(DB.users)?DB.users:[];DB.users.push(u)} u.cloudAuth=true;u.cloudId=a.profile.id;
+ const u=DB.users.find(x=>String(x.username||'').toLowerCase()===a.profile.username.toLowerCase());if(!u)throw new Error('Profil login tidak ditemukan dalam data LMS cloud.');
+ u.cloudAuth=true;u.cloudId=a.profile.id;
  if(u.role==='peserta'&&localUserSnap&&mergeParticipantProgress(u,localUserSnap)){
   try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
   cloudSave();
@@ -1281,7 +1269,7 @@ function modView(n){
   : `<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-start;align-items:center;gap:8px;"><button type="button" class="btn p" onclick="selesaiModul(${n})">Selesai</button></div>`;
 
  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Modul ${n} - ${n==1?'Kode Etik ASN':'Antikorupsi'}</h3>${done?'<span class="badge bg">Selesai</span>':''}</div>
- <div class="bar" style="margin-top:10px;background:#ffffff;border:1px solid #cbd5e1;"><i style="width:${done?100:0}%;background:${done?'#15803d':'transparent'};"></i></div>
+  <div class="bar" style="margin-top:10px"><i style="width:${done?100:(mats.length?Math.round(mats.filter(x=>m.v.includes(x.id)).length/mats.length*100):0)}%"></i></div></div>
   <div class="card">${list}</div><div id="viewer"></div>${tombolBawahKiri}`;
 }
 
@@ -1334,7 +1322,7 @@ function landing(mode='home'){
  const icAntiKorupsi=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 3v6c0 4.6-3 8.8-7 10-4-1.2-7-5.4-7-10V5l7-3z"/><path d="M9 12l2 2 4-4"/></svg>`;
  const icEval=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5L7 22l5-2.5L17 22l-1.5-9.5"/></svg>`;
  const icAdmin=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 3v6c0 4.6-3 8.8-7 10-4-1.2-7-5.4-7-10V5l7-3z"/><circle cx="12" cy="11" r="2.5"/><path d="M12 7v1.5M12 13.5V15M8.5 11H10M14 11h1.5"/></svg>`;
- const icPeserta = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+ const icPeserta=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>`;
  let h;
  if(mode==='home'){
   h=`<div class="landing"><div class="lg">
@@ -1379,22 +1367,18 @@ function landing(mode='home'){
 async function doLogin(mode){
  const u=$('#u').value.trim().toLowerCase(),p=$('#p').value,le=$('#le');le.textContent='';
  try{
-  const res=await cloudLogin(u,p);
-    const r=(res&&res.profile)?res.profile:res;
-    if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.')}
-  }catch(cloudErr){
-CLOUD_TOKEN=null;
-  try{sessionStorage.removeItem(CK)}catch(e){}
-  if([401,403].includes(cloudErr.status)){
-    le.textContent=cloudErr.message||'Username atau password salah.';
-    return;
-  }
-  if(cloudErr.message==='Failed to fetch'){
-    le.textContent='Layanan cloud belum tersedia. Periksa koneksi internet lalu coba lagi.';
-    return;
-  }
-  le.textContent=cloudErr.message||'Gagal login ke cloud. Coba lagi.';
-  return;
+  const r=await cloudLogin(u,p);
+  if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.');}
+  U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login cloud berhasil');save();toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');S.v='dash';render();return;
+ }catch(cloudErr){
+  CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}
+  if([401,403].includes(cloudErr.status)){le.textContent=cloudErr.message||'Username atau password salah.';return}
+  const r=DB.users.find(x=>String(x.username||'').toLowerCase()===u&&x.role===(mode==='admin'?'admin':'peserta'));
+  if(!r){le.textContent=cloudErr.message==='Failed to fetch'?'Layanan cloud belum tersedia. Pastikan Edge Functions sudah dipasang; akun lokal dapat digunakan jika tersedia.':(cloudErr.message||'Username atau password salah.');return}
+  if((r.lock||0)>now()){le.textContent='Akun terkunci sementara karena terlalu banyak percobaan. Coba beberapa menit lagi.';return}
+  if(!(await verify(p,r.pass))){r.fail=(r.fail||0)+1;if(r.fail>=5){r.lock=now()+5*60000;r.fail=0}save();le.textContent='Username atau password salah.';return}
+  r.fail=0;r.lock=0;U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login lokal (belum cloud)');save();toast('Login lokal berhasil. Data belum tentu tersinkron ke cloud.','ok');S.v='dash';render();
+ }
 }
 function forgot(m){modal(`<h3 style="margin-top:0">Lupa Password</h3><p>${m==='admin'?'Login sebagai Admin lalu buka menu Pengaturan Akun untuk mengganti password. Jika tidak dapat login, hubungi administrator sistem.':'Silakan hubungi Admin pelatihan untuk mereset password Anda melalui menu Daftar Peserta.'}</p><div style="text-align:right"><button class="btn s" onclick="closeM()">Tutup</button></div>`)}
 async function logout(){
@@ -1733,52 +1717,6 @@ async function adjustExamTime(id,k){
  p.logs=p.logs||[];p.logs.push({t:stamp,a:'Admin mengatur durasi '+L[k]+' menjadi '+mins+' menit (bisa dikerjakan/diubah ulang)'});
  await persistAdminControl('Pengaturan waktu '+L[k]+' disimpan ('+mins+' menit).');detail(id)
 }
- async function retakeExam(id, k){
- if(U?.role !== 'admin'){toast('Hanya Admin yang dapat membuka ujian ulang.','err');return}
- const p = DB.users.find(x => x.id === id && x.role === 'peserta');
- if(!p) return;
-
- const ok = confirm('Buka akses ujian ulang untuk ' + (L[k] || k) + ' (' + p.nama + ')? Nilai dan status selesai sebelumnya akan direset agar peserta dapat mengerjakan ulang.');
- if(!ok) return;
-
- p.examDurationMs = p.examDurationMs || {};
- p.ex = p.ex || {};
-
- const prev = p.ex[k] || {};
- const prevScore = prev.score ?? prev.nilai ?? null;
- const mins = Math.max(1, Math.round((Number(prev.durationMs) || Number(p.examDurationMs[k]) || EXAM_MS) / 60000));
- const stamp = now();
-
- p.examDurationMs[k] = mins * 60000;
- p.ex[k] = {
-  start: stamp,
-  end: null,
-  durationMs: mins * 60000,
-  deadlineOverride: stamp + mins * 60000,
-  ans: {},
-  score: null,
-  nilai: null,
-  done: false,
-  finished: false,
-  expired: false,
-  submitFailed: false,
-  submitting: false,
-  pendingGrade: false,
-  retakeAllowed: true,
-  previousScore: prevScore,
-  retakenAt: stamp,
-  retakenBy: U?.username || 'admin'
- };
-
- p.logs = p.logs || [];
- p.logs.push({
-  t: stamp,
-  a: 'Admin membuka akses ujian ulang ' + (L[k] || k) + (prevScore !== null && prevScore !== undefined ? ' (nilai sebelumnya: ' + prevScore + ')' : '')
- });
-
- await persistAdminControl('Akses ujian ulang ' + (L[k] || k) + ' dibuka untuk ' + p.nama + '.');
- detail(id);
-}
 async function closeExamTimeNow(id,k){
  if(U?.role!=='admin'){toast('Hanya Admin yang dapat menutup waktu ujian.','err');return}
  const p=DB.users.find(x=>x.id===id&&x.role==='peserta');if(!p)return;
@@ -1799,7 +1737,7 @@ function detail(id){
  modal(`<h3 style="margin-top:0">${esc(p.nama)}</h3><div class="muted">${esc(p.jabatan||'-')} · ${esc(p.instansi)} · ${esc(p.kab)} · ${esc(p.prov)} · @${esc(p.username)}</div>
  <div class="tw" style="margin-top:12px"><table><tr><th>Kegiatan</th><th>Status</th><th>Waktu Terakhir</th><th>Keterangan</th></tr>${STEPS.map(s=>{const i=info(s),expiredExam=(s==='tesAwal'||s==='tesAkhir')&&examExpiredFor(p,s);return `<tr><td>${L[s]}</td><td>${isDone(p,s)?'🟢 Selesai':expiredExam?'🔴 Waktu Ujian Selesai':unlocked(p,s)?'🟡 Berlangsung':'🔒 Terkunci'}</td><td>${fmt(i[0])}</td><td>${esc(i[1])}</td></tr>`}).join('')}</table></div>
  <p><b>Progres:</b> ${prog(p)}% · <b>Kehadiran:</b> ${attPct(p)}% · <b>Nilai Akhir:</b> ${fs??'-'} · <b>Kelulusan Pelatihan:</b> ${finalLulus(p)?'Lulus':'Belum Lulus'}</p>
- <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Kontrol Admin</h4><p>Status akses: <b>${p.adminLocked?'Dikunci Admin':'Aktif'}</b></p><div class="row" style="flex-wrap:wrap"><button class="btn ${p.adminLocked?'g':'d'}" onclick="toggleParticipantLock('${id}')">${p.adminLocked?'Buka Kunci Peserta':'Kunci Peserta'}</button><button class="btn s" onclick="adjustExamTime('${id}','tesAwal')">Atur Waktu Tes Awal</button><button class="btn s" onclick="adjustExamTime('${id}','tesAkhir')">Atur Waktu Tes Akhir</button><button class="btn w" onclick="retakeExam('${id}','tesAkhir')">Ujian Ulang Tes Akhir</button><button class="btn s" onclick="examScheduleForm('${id}','tesAwal')">Jadwal Tes Awal</button><button class="btn s" onclick="examScheduleForm('${id}','tesAkhir')">Jadwal Tes Akhir</button></div><p class="muted">Berlaku untuk peserta yang belum ujian (durasi awal), sedang ujian (sisa waktu), atau waktunya habis tetapi belum dikirim. Jawaban tersimpan tidak dihapus. Ujian yang sudah dikirim dan dinilai tidak dibuka ulang.</p></div>
+ <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Kontrol Admin</h4><p>Status akses: <b>${p.adminLocked?'Dikunci Admin':'Aktif'}</b></p><div class="row" style="flex-wrap:wrap"><button class="btn ${p.adminLocked?'g':'d'}" onclick="toggleParticipantLock('${id}')">${p.adminLocked?'Buka Kunci Peserta':'Kunci Peserta'}</button><button class="btn s" onclick="adjustExamTime('${id}','tesAwal')">Atur Waktu Tes Awal</button><button class="btn s" onclick="adjustExamTime('${id}','tesAkhir')">Atur Waktu Tes Akhir</button><button class="btn s" onclick="examScheduleForm('${id}','tesAwal')">Jadwal Tes Awal</button><button class="btn s" onclick="examScheduleForm('${id}','tesAkhir')">Jadwal Tes Akhir</button></div><p class="muted">Berlaku untuk peserta yang belum ujian (durasi awal), sedang ujian (sisa waktu), atau waktunya habis tetapi belum dikirim. Jawaban tersimpan tidak dihapus. Ujian yang sudah dikirim dan dinilai tidak dibuka ulang.</p></div>
  <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Akses Menu Belajar Peserta</h4><p class="muted">Peserta baru mengikuti aturan otomatis LMS. Anda dapat mengatur akses khusus per menu; gunakan tombol berikut untuk mengembalikan peserta ini ke aturan otomatis tanpa menghapus progres atau data.</p><button class="btn s sm" onclick="resetParticipantMenuAccess('${id}')">Kembalikan ke Aturan LMS Otomatis</button><div class="grid" style="margin-top:10px">${ORDER.map(st=>{const explicit=Object.prototype.hasOwnProperty.call(p.menuAccess||{},st);const open=explicit?p.menuAccess[st]:unlocked(p,st);return `<div class="row" style="justify-content:space-between;gap:8px;border:1px solid var(--g);padding:8px;border-radius:8px"><span>${esc(L[st])}<small class="muted" style="display:block">${explicit?'Pengaturan Admin':'Aturan LMS'}</small></span><button class="btn ${open?'d':'g'} s" onclick="toggleParticipantMenu('${id}','${st}')">${open?'Kunci Menu':'Buka Menu'}</button></div>`}).join('')}</div></div>
  <b>Riwayat Aktivitas Terbaru</b><div class="tw"><table>${(p.logs||[]).slice(-20).reverse().map(l=>`<tr><td>${fmt(l.t)}</td><td>${esc(l.a)}</td></tr>`).join('')||'<tr><td>Belum ada aktivitas</td></tr>'}</table></div>
  <div style="text-align:right;margin-top:12px"><button class="btn s" onclick="closeM()">Tutup</button></div>`);
