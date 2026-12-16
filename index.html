@@ -1380,9 +1380,9 @@ function landing(mode='home'){
 async function doLogin(mode){
  const u=$('#u').value.trim().toLowerCase(),p=$('#p').value,le=$('#le');le.textContent='';
  try{
-  const r=await cloudLogin(u,p);
-  if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.');}
-  U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login cloud berhasil');save();toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');S.v='dash';render();return;
+  const res=await cloudLogin(u,p);
+    const r=(res&&res.profile)?res.profile:res;
+    if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.')}
  }catch(cloudErr){
   CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}
   if([401,403].includes(cloudErr.status)){le.textContent=cloudErr.message||'Username atau password salah.';return}
