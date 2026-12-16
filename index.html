@@ -1265,7 +1265,7 @@ function modView(n){
  }
 
  const tombolBawahKiri=done
-  ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-start;align-items:center;gap:8px;"><span class="badge bg">✓ Selesai (Materi tetap terbuka)</span></div>`
+  ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-start;align-items:center;gap:8px;"><span class="badge bg">✓ Selesai</span></div>`
   : `<div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-start;align-items:center;gap:8px;"><button type="button" class="btn p" onclick="selesaiModul(${n})">Selesai</button></div>`;
 
  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Modul ${n} - ${n==1?'Kode Etik ASN':'Antikorupsi'}</h3>${done?'<span class="badge bg">Selesai</span>':''}</div>
