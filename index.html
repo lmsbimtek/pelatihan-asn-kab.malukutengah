@@ -297,7 +297,6 @@ function mergeParticipantProgress(targetUser,sourceUser){
 if(sEx.done&&!tEx?.done&&!isResetByAdmin){
   targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
   changed=true;
-}
   }else if(tEx?.done&&sEx.done){
    const mergedAns={...normalizeExamAnswers(sEx.ans),...normalizeExamAnswers(tEx.ans)};
    if(Object.keys(mergedAns).length>Object.keys(normalizeExamAnswers(tEx.ans)).length){
