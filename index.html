@@ -293,9 +293,11 @@ function mergeParticipantProgress(targetUser,sourceUser){
  ['tesAwal','tesAkhir'].forEach(k=>{
   const tEx=targetUser.ex[k],sEx=sourceUser.ex?.[k];
   if(!sEx)return;
-  if(sEx.done&&!tEx?.done){
-   targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
-   changed=true;
+  const isResetByAdmin=Boolean(tEx?.retakeAt)&&(!sEx?.retakeAt||String(tEx.retakeAt)!==String(sEx.retakeAt));
+if(sEx.done&&!tEx?.done&&!isResetByAdmin){
+  targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
+  changed=true;
+}
   }else if(tEx?.done&&sEx.done){
    const mergedAns={...normalizeExamAnswers(sEx.ans),...normalizeExamAnswers(tEx.ans)};
    if(Object.keys(mergedAns).length>Object.keys(normalizeExamAnswers(tEx.ans)).length){
