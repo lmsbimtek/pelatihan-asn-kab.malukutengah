@@ -1595,13 +1595,126 @@ async function deleteCertificate(id){
 
 /* ============ ADMIN ============ */
 function adminRender(){
- const nav=[['dash',menuLabel('dash','Dashboard')],['peserta',menuLabel('peserta','Daftar Peserta')],['impor',menuLabel('impor','Impor Excel')],['modul1',menuLabel('modul1','Modul 1 – Kode Etik ASN')],['modul2',menuLabel('modul2','Modul 2 – Antikorupsi')],['soal',menuLabel('soal','Bank Soal')],['daftarHadir',menuLabel('daftarHadir','Daftar Hadir')],['kehadiran',menuLabel('kehadiran','Progres Kehadiran')],['progres',menuLabel('progres','Progres Peserta')],['rekap',menuLabel('rekap','Rekap Nilai')],['akun',menuLabel('akun','Pengaturan Akun')],['cloud',menuLabel('cloud','Cloud & Migrasi')],['sertifikat',menuLabel('sertifikat','Sertifikat')],['tampilan','Tampilan LMS']];
- const views={dash:aDash,peserta:aPeserta,impor:aImpor,modul1:()=>aModul(1),modul2:()=>aModul(2),soal:aSoal,daftarHadir:aDaftarHadir,kehadiran:aHadir,progres:aProgres,rekap:aRekap,akun:akunView,cloud:cloudMigrationView,sertifikat:adminCertificatesView,tampilan:tampilanView};
+ const nav=[['dash',menuLabel('dash','Dashboard')],['peserta',menuLabel('peserta','Daftar Peserta')],['impor',menuLabel('impor','Impor Excel')],['modul1',menuLabel('modul1','Modul 1 – Kode Etik ASN')],['modul2',menuLabel('modul2','Modul 2 – Antikorupsi')],['soal',menuLabel('soal','Bank Soal')],['reset',menuLabel('reset','Reset pembelajaran peserta')],['daftarHadir',menuLabel('daftarHadir','Daftar Hadir')],['kehadiran',menuLabel('kehadiran','Progres Kehadiran')],['progres',menuLabel('progres','Progres Peserta')],['rekap',menuLabel('rekap','Rekap Nilai')],['akun',menuLabel('akun','Pengaturan Akun')],['cloud',menuLabel('cloud','Cloud & Migrasi')],['sertifikat',menuLabel('sertifikat','Sertifikat')],['tampilan','Tampilan LMS']];
+ const views={dash:aDash,peserta:aPeserta,impor:aImpor,modul1:()=>aModul(1),modul2:()=>aModul(2),soal:aSoal,reset:aReset,daftarHadir:aDaftarHadir,kehadiran:aHadir,progres:aProgres,rekap:aRekap,akun:akunView,cloud:cloudMigrationView,sertifikat:adminCertificatesView,tampilan:tampilanView};
  if(!views[S.v])S.v='dash';
  $('#app').innerHTML=shell(nav,views[S.v]());
  if(S.v==='peserta')drawPT();
  if(S.v==='daftarHadir')drawDH();
  if(S.v==='kehadiran')drawHD();
+}
+ function toggleResetAll(master){
+  document.querySelectorAll('.reset-cb').forEach(cb => { cb.checked = master.checked; });
+  updateResetCount();
+}
+
+function updateResetCount(){
+  const all = [...document.querySelectorAll('.reset-cb')];
+  const checked = all.filter(cb => cb.checked).length;
+  const master = document.getElementById('resetSelectAll');
+  if(master){
+    master.checked = all.length > 0 && checked === all.length;
+    master.indeterminate = checked > 0 && checked < all.length;
+  }
+  const el = document.getElementById('resetSelectedCount');
+  if(el) el.textContent = `${checked} peserta dipilih`;
+}
+
+function aReset(){
+  const P = peserta();
+  const rows = P.map(p => `
+    <tr>
+      <td><input type="checkbox" class="reset-cb" value="${esc(p.id)}" onchange="updateResetCount()"></td>
+      <td><b>${esc(p.nama)}</b><div class="muted">${esc(p.username||'')}</div></td>
+      <td>${prog(p)}%</td>
+    </tr>
+  `).join('');
+
+  return `
+    <div class="card">
+      <h3 style="margin-top:0">Reset pembelajaran peserta</h3>
+      <p class="muted">Pilih peserta (satu, beberapa, atau semua) lalu centang bagian yang ingin direset.</p>
+
+      <div class="card" style="margin-top:12px;border:1px solid #cbd5e1">
+        <h4 style="margin-top:0">Kembalikan Progres ke 0%</h4>
+        <div class="row" style="flex-wrap:wrap;gap:14px">
+          <label><input type="checkbox" id="rstTesAwal"> Tes Awal</label>
+          <label><input type="checkbox" id="rstModul"> Modul</label>
+          <label><input type="checkbox" id="rstKuis"> Kuis</label>
+          <label><input type="checkbox" id="rstTesAkhir"> Tes Akhir</label>
+        </div>
+        <div class="muted" style="margin-top:8px">
+          Catatan: pada <code>isDone()</code>, status Modul juga ikut dipengaruhi Kuis dan Tes Akhir. Jika Anda hanya mereset Modul tanpa Kuis/Tes Akhir, centang juga komponen terkait agar progres tidak terlihat masih selesai.
+        </div>
+        <div class="row" style="margin-top:12px;justify-content:space-between;align-items:center">
+          <span id="resetSelectedCount" class="muted">0 peserta dipilih</span>
+          <button type="button" class="btn d" onclick="runResetPeserta()">Kembalikan Progres ke 0%</button>
+        </div>
+      </div>
+
+      <div class="tw" style="margin-top:12px">
+        <table>
+          <tr>
+            <th style="width:42px"><input type="checkbox" id="resetSelectAll" onchange="toggleResetAll(this)"></th>
+            <th>Peserta</th>
+            <th>Progres Saat Ini</th>
+          </tr>
+          ${rows || '<tr><td colspan="3">Belum ada peserta</td></tr>'}
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+async function runResetPeserta(){
+  const ids = [...document.querySelectorAll('.reset-cb:checked')].map(cb => cb.value);
+  const useTesAwal = document.getElementById('rstTesAwal')?.checked;
+  const useModul   = document.getElementById('rstModul')?.checked;
+  const useKuis    = document.getElementById('rstKuis')?.checked;
+  const useTesAkhir= document.getElementById('rstTesAkhir')?.checked;
+
+  if(!ids.length) return toast('Pilih minimal satu peserta terlebih dahulu.','warn');
+  if(!useTesAwal && !useModul && !useKuis && !useTesAkhir){
+    return toast('Pilih minimal satu menu (Tes Awal, Modul, Kuis, atau Tes Akhir).','warn');
+  }
+
+  const targets = DB.users.filter(u => ids.includes(String(u.id)));
+  const prevBackup = targets.map(u => ({
+    id: u.id,
+    snap: JSON.stringify({ ex: u.ex, mod: u.mod, kz: u.kz, isResetByAdmin: u.isResetByAdmin, resetAt: u.resetAt })
+  }));
+
+  targets.forEach(u => {
+    u.ex = u.ex || {};
+    u.mod = u.mod || {};
+    u.kz = u.kz || {};
+
+    if(useTesAwal) delete u.ex.tesAwal;
+    if(useModul){ delete u.mod['1']; delete u.mod['2']; }
+    if(useKuis){ delete u.kz.kuis1; delete u.kz.kuis2; }
+    if(useTesAkhir){
+      const prevEnd = u.ex.tesAkhir?.end;
+      delete u.ex.tesAkhir;
+      u.ex.retakeAt = Date.now();
+      if(prevEnd) u.ex.prevTesAkhirEnd = prevEnd;
+    }
+    u.isResetByAdmin = true;
+    u.resetAt = Date.now();
+  });
+
+  try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
+  const ok = await persistAdminControl('Kembalikan Progres ke 0% untuk ' + targets.length + ' peserta');
+  if(!ok){
+    prevBackup.forEach(b => {
+      const u = DB.users.find(x => x.id === b.id);
+      if(u) Object.assign(u, JSON.parse(b.snap));
+    });
+    try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
+    toast('Reset gagal disinkronkan; data dikembalikan.','err');
+  } else {
+    toast('Progres peserta berhasil direset.','ok');
+  }
+  adminRender();
 }
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:0;
 function aDash(){
