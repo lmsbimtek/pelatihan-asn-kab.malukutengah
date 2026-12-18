@@ -293,6 +293,9 @@ function load(){
 let POLL_DIRTY=false,CLOUD_SAVE_PENDING=false;
 function mergeParticipantProgress(targetUser,sourceUser){
  if(!targetUser||!sourceUser||targetUser===sourceUser)return false;
+ const tReset = Number(targetUser.resetNonce || targetUser.resetAt || 0);
+const sReset = Number(sourceUser.resetNonce || sourceUser.resetAt || 0);
+const isTargetReset = Boolean(targetUser.isResetByAdmin && tReset >= sReset);
  let changed=false;
  targetUser.ex=targetUser.ex||{};
  ['tesAwal','tesAkhir'].forEach(k=>{
