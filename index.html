@@ -1660,7 +1660,7 @@ function aReset(){
         </div>
         <div class="row" style="margin-top:12px;justify-content:space-between;align-items:center">
           <span id="resetSelectedCount" class="muted">0 peserta dipilih</span>
-          <button type="button" class="btn d" onclick="runResetPeserta()">Kembalikan Progres ke 0%</button>
+          <button type="button" id="btnResetProgres" class="btn d" onclick="runResetPeserta()">Kembalikan Progres ke 0%</button>
         </div>
       </div>
 
@@ -1679,72 +1679,95 @@ function aReset(){
 }
 
 async function runResetPeserta(){
-  const root = document.getElementById('app') || document;
-  const uids = [...root.querySelectorAll('.reset-cb:checked')].map(cb => cb.dataset.uid);
+  const btn = document.getElementById('btnResetProgres');
+  try{
+    const root = document.getElementById('app') || document;
+    const uids = [...root.querySelectorAll('.reset-cb:checked')]
+      .map(cb => cb.dataset.uid)
+      .filter(Boolean);
 
-  const useTesAwal  = !!root.querySelector('#rstTesAwal')?.checked;
-  const useModul1   = !!root.querySelector('#rstModul1')?.checked;
-  const useKuis1    = !!root.querySelector('#rstKuis1')?.checked;
-  const useModul2   = !!root.querySelector('#rstModul2')?.checked;
-  const useKuis2    = !!root.querySelector('#rstKuis2')?.checked;
-  const useTesAkhir = !!root.querySelector('#rstTesAkhir')?.checked;
+    const useTesAwal  = !!root.querySelector('#rstTesAwal')?.checked;
+    const useModul1   = !!root.querySelector('#rstModul1')?.checked;
+    const useKuis1    = !!root.querySelector('#rstKuis1')?.checked;
+    const useModul2   = !!root.querySelector('#rstModul2')?.checked;
+    const useKuis2    = !!root.querySelector('#rstKuis2')?.checked;
+    const useTesAkhir = !!root.querySelector('#rstTesAkhir')?.checked;
 
-  if(!uids.length) return toast('Pilih minimal satu peserta terlebih dahulu.','warn');
-  if(!useTesAwal && !useModul1 && !useKuis1 && !useModul2 && !useKuis2 && !useTesAkhir){
-    return toast('Pilih minimal satu komponen (Tes Awal, Modul 1, Kuis 1, Modul 2, Kuis 2, atau Tes Akhir).','warn');
-  }
-
-  const allUsers = DB.users || [];
-  const uidSet = new Set(uids);
-  const targets = allUsers.filter((u, idx) => uidSet.has(getResetUid(u, idx)));
-  if(!targets.length) return toast('Data peserta target tidak ditemukan.','err');
-
-  const prevBackup = targets.map(u => ({
-    uid: u.id ?? u.username,
-    snap: JSON.stringify({ ex: u.ex, mod: u.mod, kz: u.kz, isResetByAdmin: u.isResetByAdmin, resetAt: u.resetAt })
-  }));
-
-  targets.forEach(u => {
-    u.ex = u.ex || {};
-    u.mod = u.mod || {};
-    u.kz = u.kz || {};
-
-    if(useTesAwal) delete u.ex.tesAwal;
-    if(useModul1)  delete u.mod['1'];
-    if(useKuis1)   delete u.kz.kuis1;
-    if(useModul2)  delete u.mod['2'];
-    if(useKuis2)   delete u.kz.kuis2;
-    if(useTesAkhir){
-      const prevEnd = u.ex.tesAkhir?.end;
-      delete u.ex.tesAkhir;
-      u.ex.retakeAt = Date.now();
-      if(prevEnd) u.ex.prevTesAkhirEnd = prevEnd;
+    if(!uids.length){
+      return toast('Pilih minimal satu peserta terlebih dahulu.', 'warn');
     }
-    u.isResetByAdmin = true;
-    u.resetAt = Date.now();
-  });
+    if(!useTesAwal && !useModul1 && !useKuis1 && !useModul2 && !useKuis2 && !useTesAkhir){
+      return toast('Pilih minimal satu komponen (Tes Awal, Modul 1, Kuis 1, Modul 2, Kuis 2, atau Tes Akhir).', 'warn');
+    }
 
-  try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
+    if(btn){ btn.disabled = true; btn.textContent = 'Memproses...'; }
 
-  let ok = true;
-  if(typeof persistAdminControl === 'function'){
-    ok = await persistAdminControl('Kembalikan Progres ke 0% untuk ' + targets.length + ' peserta');
-  }
+    const allUsers = Array.isArray(DB?.users) ? DB.users : [];
+    const uidSet = new Set(uids.map(String));
+    const targets = allUsers.filter((u, idx) => uidSet.has(getResetUid(u, idx)));
 
-  if(!ok){
-    prevBackup.forEach(b => {
-      const u = allUsers.find(x => (x.id ?? x.username) === b.uid);
-      if(u) Object.assign(u, JSON.parse(b.snap));
+    if(!targets.length){
+      return toast('Data peserta target tidak ditemukan.', 'err');
+    }
+
+    const prevBackup = targets.map(u => ({
+      key: getResetUid(u, -1),
+      snap: JSON.stringify({
+        ex: u.ex,
+        mod: u.mod,
+        kz: u.kz,
+        isResetByAdmin: u.isResetByAdmin,
+        resetAt: u.resetAt
+      })
+    }));
+
+    targets.forEach(u => {
+      u.ex = (u.ex && typeof u.ex === 'object') ? u.ex : {};
+      u.mod = (u.mod && typeof u.mod === 'object') ? u.mod : {};
+      u.kz = (u.kz && typeof u.kz === 'object') ? u.kz : {};
+
+      if(useTesAwal) delete u.ex.tesAwal;
+      if(useModul1)  delete u.mod['1'];
+      if(useKuis1)   delete u.kz.kuis1;
+      if(useModul2)  delete u.mod['2'];
+      if(useKuis2)   delete u.kz.kuis2;
+      if(useTesAkhir){
+        const prevEnd = u.ex.tesAkhir?.end;
+        delete u.ex.tesAkhir;
+        u.ex.retakeAt = Date.now();
+        if(prevEnd) u.ex.prevTesAkhirEnd = prevEnd;
+      }
+      u.isResetByAdmin = true;
+      u.resetAt = Date.now();
     });
-    try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
-    toast('Reset gagal disinkronkan; data dikembalikan.','err');
-  } else {
-    toast(`Progres ${targets.length} peserta berhasil direset.`,'ok');
-  }
 
-  adminRender();
+    try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
+
+    let ok = true;
+    if(typeof persistAdminControl === 'function'){
+      ok = await persistAdminControl('Kembalikan Progres ke 0% untuk ' + targets.length + ' peserta');
+    }
+
+    if(!ok){
+      targets.forEach((u, i) => {
+        const b = prevBackup[i];
+        if(b) Object.assign(u, JSON.parse(b.snap));
+      });
+      try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
+      toast('Reset gagal disinkronkan; data dikembalikan.', 'err');
+    } else {
+      toast(`Progres ${targets.length} peserta berhasil direset.`, 'ok');
+    }
+
+    if(typeof adminRender === 'function') adminRender();
+  } catch(err){
+    console.error('runResetPeserta error:', err);
+    toast('Terjadi error saat mereset progres. Cek Console (F12).', 'err');
+  } finally{
+    if(btn){ btn.disabled = false; btn.textContent = 'Kembalikan Progres ke 0%'; }
+  }
 }
-const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:0;
+ const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:0;
 function aDash(){
  const P=peserta();let b=0,a=0,s=0;
  P.forEach(p=>{const d=doneCount(p);if(!d)b++;else if(isDone(p,'tesAkhir'))s++;else a++});
