@@ -1603,15 +1603,45 @@ function adminRender(){
  if(S.v==='daftarHadir')drawDH();
  if(S.v==='kehadiran')drawHD();
 }
- function aReset(){
-  const P = peserta();
-  const rows = P.map(p => `
-    <tr>
-      <td><input type="checkbox" class="reset-cb" value="${esc(p.id)}" onchange="updateResetCount()"></td>
-      <td><b>${esc(p.nama)}</b><div class="muted">${esc(p.username||'')}</div></td>
-      <td>${prog(p)}%</td>
-    </tr>
-  `).join('');
+ function getResetUid(p, idx){
+  return String(p?.id ?? p?.username ?? idx);
+}
+
+function toggleResetAll(master){
+  document.querySelectorAll('#app .reset-cb').forEach(cb => {
+    cb.checked = !!master.checked;
+  });
+  updateResetCount();
+}
+
+function updateResetCount(){
+  const root = document.getElementById('app') || document;
+  const all = [...root.querySelectorAll('.reset-cb')];
+  const checked = all.filter(cb => cb.checked).length;
+
+  const master = root.querySelector('#resetSelectAll');
+  if(master){
+    master.checked = all.length > 0 && checked === all.length;
+    master.indeterminate = checked > 0 && checked < all.length;
+  }
+  const el = root.querySelector('#resetSelectedCount');
+  if(el) el.textContent = `${checked} peserta dipilih`;
+}
+
+function aReset(){
+  const P = typeof peserta === 'function' ? peserta() : (DB.users || []).filter(u => u.role === 'peserta');
+  const rows = P.map((p, idx) => {
+    const uid = getResetUid(p, idx);
+    return `
+      <tr>
+        <td><input type="checkbox" class="reset-cb" data-uid="${esc(uid)}" onchange="updateResetCount()" onclick="updateResetCount()"></td>
+        <td><b>${esc(p.nama || '-')}</b><div class="muted">${esc(p.username || '')}</div></td>
+        <td>${typeof prog === 'function' ? prog(p) : 0}%</td>
+      </tr>
+    `;
+  }).join('');
+
+  setTimeout(updateResetCount, 0);
 
   return `
     <div class="card">
@@ -1649,22 +1679,28 @@ function adminRender(){
 }
 
 async function runResetPeserta(){
-  const ids = [...document.querySelectorAll('.reset-cb:checked')].map(cb => cb.value);
-  const useTesAwal  = document.getElementById('rstTesAwal')?.checked;
-  const useModul1   = document.getElementById('rstModul1')?.checked;
-  const useKuis1    = document.getElementById('rstKuis1')?.checked;
-  const useModul2   = document.getElementById('rstModul2')?.checked;
-  const useKuis2    = document.getElementById('rstKuis2')?.checked;
-  const useTesAkhir = document.getElementById('rstTesAkhir')?.checked;
+  const root = document.getElementById('app') || document;
+  const uids = [...root.querySelectorAll('.reset-cb:checked')].map(cb => cb.dataset.uid);
 
-  if(!ids.length) return toast('Pilih minimal satu peserta terlebih dahulu.','warn');
+  const useTesAwal  = !!root.querySelector('#rstTesAwal')?.checked;
+  const useModul1   = !!root.querySelector('#rstModul1')?.checked;
+  const useKuis1    = !!root.querySelector('#rstKuis1')?.checked;
+  const useModul2   = !!root.querySelector('#rstModul2')?.checked;
+  const useKuis2    = !!root.querySelector('#rstKuis2')?.checked;
+  const useTesAkhir = !!root.querySelector('#rstTesAkhir')?.checked;
+
+  if(!uids.length) return toast('Pilih minimal satu peserta terlebih dahulu.','warn');
   if(!useTesAwal && !useModul1 && !useKuis1 && !useModul2 && !useKuis2 && !useTesAkhir){
     return toast('Pilih minimal satu komponen (Tes Awal, Modul 1, Kuis 1, Modul 2, Kuis 2, atau Tes Akhir).','warn');
   }
 
-  const targets = DB.users.filter(u => ids.includes(String(u.id)));
+  const allUsers = DB.users || [];
+  const uidSet = new Set(uids);
+  const targets = allUsers.filter((u, idx) => uidSet.has(getResetUid(u, idx)));
+  if(!targets.length) return toast('Data peserta target tidak ditemukan.','err');
+
   const prevBackup = targets.map(u => ({
-    id: u.id,
+    uid: u.id ?? u.username,
     snap: JSON.stringify({ ex: u.ex, mod: u.mod, kz: u.kz, isResetByAdmin: u.isResetByAdmin, resetAt: u.resetAt })
   }));
 
@@ -1689,17 +1725,23 @@ async function runResetPeserta(){
   });
 
   try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
-  const ok = await persistAdminControl('Kembalikan Progres ke 0% untuk ' + targets.length + ' peserta');
+
+  let ok = true;
+  if(typeof persistAdminControl === 'function'){
+    ok = await persistAdminControl('Kembalikan Progres ke 0% untuk ' + targets.length + ' peserta');
+  }
+
   if(!ok){
     prevBackup.forEach(b => {
-      const u = DB.users.find(x => x.id === b.id);
+      const u = allUsers.find(x => (x.id ?? x.username) === b.uid);
       if(u) Object.assign(u, JSON.parse(b.snap));
     });
     try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
     toast('Reset gagal disinkronkan; data dikembalikan.','err');
   } else {
-    toast('Progres peserta berhasil direset.','ok');
+    toast(`Progres ${targets.length} peserta berhasil direset.`,'ok');
   }
+
   adminRender();
 }
 const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:0;
