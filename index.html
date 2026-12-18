@@ -301,8 +301,9 @@ const isTargetReset = Boolean(targetUser.isResetByAdmin && tReset >= sReset);
  ['tesAwal','tesAkhir'].forEach(k=>{
   const tEx=targetUser.ex[k],sEx=sourceUser.ex?.[k];
   if(!sEx)return;
+  if(isTargetReset)return;
   const isResetByAdmin=Boolean(tEx?.retakeAt)&&(!sEx?.retakeAt||String(tEx.retakeAt)!==String(sEx.retakeAt));
-if(sEx.done&&!tEx?.done&&!isResetByAdmin){
+if(sEx.done&&!tEx?.done&&!isResetByAdmin&&!isTargetReset){
   targetUser.ex[k]=JSON.parse(JSON.stringify(sEx));
   changed=true;
   }else if(tEx?.done&&sEx.done){
