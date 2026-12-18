@@ -464,7 +464,13 @@ async function persistAdminControl(message){
      if(!rU||rU.role!=='peserta')continue;
      const rName=String(rU.username||'').trim().toLowerCase();
      const lU=DB.users.find(x=>x.id===rU.id||(rName&&x.role==='peserta'&&String(x.username||'').trim().toLowerCase()===rName));
-     if(lU)mergeParticipantProgress(lU,rU);
+     if (lU) {
+  const localReset = Number(lU.resetNonce || lU.resetAt || 0);
+  const remoteReset = Number(rU.resetNonce || rU.resetAt || 0);
+  if (!(lU.isResetByAdmin && localReset >= remoteReset)) {
+    mergeParticipantProgress(lU, rU);
+  }
+}
     }
     try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
    }
