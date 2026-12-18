@@ -271,9 +271,14 @@ function mergeAllParticipantsFrom(sourceUsers){
   if(!tUser){
    DB.users.push(JSON.parse(JSON.stringify(sUser)));
    changed=true;
-  }else if(mergeParticipantProgress(tUser,sUser)){
-   changed=true;
+  }else{
+  const tReset = Number(tUser.resetNonce || tUser.resetAt || 0);
+  const sReset = Number(sUser.resetNonce || sUser.resetAt || 0);
+  const blockCloud = !!(tUser.isResetByAdmin && tReset >= sReset);
+  if(!blockCloud && mergeParticipantProgress(tUser,sUser)){
+    changed=true;
   }
+}
  }
  return changed;
 }
