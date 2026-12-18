@@ -331,6 +331,7 @@ if(sEx.done&&!tEx?.done&&!isResetByAdmin&&!isTargetReset){
  ['1','2'].forEach(n=>{
   const tMod=targetUser.mod[n],sMod=sourceUser.mod?.[n];
   if(!tMod&&!sMod)return;
+  if(isTargetReset&&!tMod)return;
   const base=tMod?{...tMod,v:Array.isArray(tMod.v)?[...tMod.v]:[]}:{v:[],dur:0,first:sMod.first||now()};
   const sViews=Array.isArray(sMod?.v)?sMod.v:[];
   sViews.forEach(id=>{if(!base.v.includes(id)){base.v.push(id);changed=true}});
@@ -344,6 +345,7 @@ if(sEx.done&&!tEx?.done&&!isResetByAdmin&&!isTargetReset){
  ['kuis1','kuis2'].forEach(k=>{
   const tKz=targetUser.kz[k],sKz=sourceUser.kz?.[k];
   if(!tKz&&!sKz)return;
+  if(isTargetReset&&!tKz)return;
   const base=tKz?{...tKz,att:Array.isArray(tKz.att)?[...tKz.att]:[],lulus:!!tKz.lulus}:{att:[],lulus:false};
   const sAtt=Array.isArray(sKz?.att)?sKz.att:[];
   sAtt.forEach(item=>{
