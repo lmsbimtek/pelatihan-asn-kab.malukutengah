@@ -481,6 +481,14 @@ async function persistAdminControl(message){
   if (!(lU.isResetByAdmin && localReset >= remoteReset)) {
     mergeParticipantProgress(lU, rU);
   }
+      if (lU.isResetByAdmin && localReset >= remoteReset) {
+  rU.isResetByAdmin = true;
+  rU.resetNonce = localReset;
+  rU.resetAt = lU.resetAt || localReset;
+  rU.ex = JSON.parse(JSON.stringify(lU.ex || {}));
+  rU.mod = JSON.parse(JSON.stringify(lU.mod || {}));
+  rU.kz = JSON.parse(JSON.stringify(lU.kz || {}));
+}
 }
     }
     try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
