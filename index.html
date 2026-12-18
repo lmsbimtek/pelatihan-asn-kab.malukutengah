@@ -1721,7 +1721,8 @@ async function runResetPeserta(){
       })
     }));
 
-    targets.forEach(u => {
+    const nonce = Date.now();
+   targets.forEach(u => {
       u.ex = (u.ex && typeof u.ex === 'object') ? u.ex : {};
       u.mod = (u.mod && typeof u.mod === 'object') ? u.mod : {};
       u.kz = (u.kz && typeof u.kz === 'object') ? u.kz : {};
@@ -1734,11 +1735,11 @@ async function runResetPeserta(){
       if(useTesAkhir){
         const prevEnd = u.ex.tesAkhir?.end;
         delete u.ex.tesAkhir;
-        u.ex.retakeAt = Date.now();
+        u.ex.retakeAt = nonce;
         if(prevEnd) u.ex.prevTesAkhirEnd = prevEnd;
       }
       u.isResetByAdmin = true;
-      u.resetAt = Date.now();
+      u.resetAt = nonce;
     });
 
     try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){}
