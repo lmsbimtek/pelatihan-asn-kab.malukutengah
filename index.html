@@ -417,6 +417,19 @@ async function cloudRequest(fn,body,token=CLOUD_TOKEN){
  const headers={'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY};if(token)headers.Authorization='Bearer '+token;
  const r=await fetch(SUPABASE_URL+'/functions/v1/'+fn,{method:'POST',headers,body:JSON.stringify(body||{})});
  const j=await r.json().catch(()=>({error:'Respons server tidak valid'}));if(!r.ok){const err=new Error(j.error||j.message||('HTTP '+r.status));err.status=r.status;throw err;}return j;
+}async function loadCloudDatabase(){
+  const headers={
+    'Content-Type':'application/json',
+    'apikey':SUPABASE_PUBLISHABLE_KEY,
+    'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY
+  };
+  const r=await fetch(
+    SUPABASE_URL+'/rest/v1/lms_state?id=eq.main&select=database,updated_at',
+    {headers,cache:'no-store'}
+  );
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const rows=await r.json();
+  return rows?.[0]?.database||null;
 }
 async function cloudSave(){
  if(!CLOUD_TOKEN||!DB)return;
@@ -1402,14 +1415,35 @@ async function doLogin(mode){
   if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.');}
   U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login cloud berhasil');save();toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');S.v='dash';render();return;
  }catch(cloudErr){
-  CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}
-  if([401,403].includes(cloudErr.status)){le.textContent=cloudErr.message||'Username atau password salah.';return}
-  const r=DB.users.find(x=>String(x.username||'').toLowerCase()===u&&x.role===(mode==='admin'?'admin':'peserta'));
-  if(!r){le.textContent=cloudErr.message==='Failed to fetch'?'Layanan cloud belum tersedia. Pastikan Edge Functions sudah dipasang; akun lokal dapat digunakan jika tersedia.':(cloudErr.message||'Username atau password salah.');return}
-  if((r.lock||0)>now()){le.textContent='Akun terkunci sementara karena terlalu banyak percobaan. Coba beberapa menit lagi.';return}
-  if(!(await verify(p,r.pass))){r.fail=(r.fail||0)+1;if(r.fail>=5){r.lock=now()+5*60000;r.fail=0}save();le.textContent='Username atau password salah.';return}
-  r.fail=0;r.lock=0;U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login lokal (belum cloud)');save();toast('Login lokal berhasil. Data belum tentu tersinkron ke cloud.','ok');S.v='dash';render();
- }
+    CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}
+    if([401,403].includes(cloudErr.status)){le.textContent=cloudErr.message||'Username atau password salah.';return}
+
+    let usedCloudDb=false;
+    try{
+      const cloudDb=await loadCloudDatabase();
+      if(cloudDb&&Array.isArray(cloudDb.users)&&cloudDb.users.length){
+        DB=cloudDb;
+        save();
+        usedCloudDb=true;
+      }
+    }catch(e){console.warn('Load cloud DB gagal:',e)}
+
+    const r=DB.users.find(x=>String(x.username||'').toLowerCase()===u&&x.role===(mode==='admin'?'admin':'peserta'));
+    if(!r){le.textContent=cloudErr.message==='Failed to fetch'?'Layanan cloud belum tersedia. Pastikan Edge Functions sudah dipasang; akun lokal dapat digunakan jika tersedia.':(cloudErr.message||'Username atau password salah.');return}
+    if((r.lock||0)>now()){le.textContent='Akun terkunci sementara karena terlalu banyak percobaan. Coba beberapa menit lagi.';return}
+    if(!(await verify(p,r.pass))){r.fail=(r.fail||0)+1;if(r.fail>=5){r.lock=now()+5*60000;r.fail=0}save();le.textContent='Username atau password salah.';return}
+    r.fail=0;r.lock=0;U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){}
+    if(usedCloudDb){
+      log('Login cloud (lms_state)');
+      save();
+      toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');
+    }else{
+      log('Login lokal (belum cloud)');
+      save();
+      toast('Login lokal berhasil. Data belum tentu tersinkron ke cloud.','ok');
+    }
+    S.v='dash';render();
+  }
 }
 function forgot(m){modal(`<h3 style="margin-top:0">Lupa Password</h3><p>${m==='admin'?'Login sebagai Admin lalu buka menu Pengaturan Akun untuk mengganti password. Jika tidak dapat login, hubungi administrator sistem.':'Silakan hubungi Admin pelatihan untuk mereset password Anda melalui menu Daftar Peserta.'}</p><div style="text-align:right"><button class="btn s" onclick="closeM()">Tutup</button></div>`)}
 async function logout(){
