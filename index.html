@@ -414,9 +414,33 @@ function save(){
  }catch(e){toast('Penyimpanan browser penuh. Kurangi ukuran file materi.','err');return false}
 }
 async function cloudRequest(fn,body,token=CLOUD_TOKEN){
- const headers={'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY};if(token)headers.Authorization='Bearer '+token;
- const r=await fetch(SUPABASE_URL+'/functions/v1/'+fn,{method:'POST',headers,body:JSON.stringify(body||{})});
- const j=await r.json().catch(()=>({error:'Respons server tidak valid'}));if(!r.ok){const err=new Error(j.error||j.message||('HTTP '+r.status));err.status=r.status;throw err;}return j;
+  const headers={
+    'Content-Type':'application/json',
+    'apikey':SUPABASE_PUBLISHABLE_KEY,
+    'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY
+  };
+  if(fn==='lms-data'&&body?.action==='load'){
+    const r=await fetch(
+      SUPABASE_URL+'/rest/v1/lms_state?id=eq.main&select=database,updated_at',
+      {headers,cache:'no-store'}
+    );
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const rows=await r.json();
+    return {database:rows?.[0]?.database||null};
+  }
+  if(fn==='lms-data'&&body?.action==='save'&&body?.database){
+    const r=await fetch(
+      SUPABASE_URL+'/rest/v1/lms_state?id=eq.main',
+      {
+        method:'PATCH',
+        headers:{...headers,'Prefer':'return=minimal'},
+        body:JSON.stringify({database:body.database,updated_at:new Date().toISOString()})
+      }
+    );
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return {ok:true};
+  }
+  return {ok:true};
 }async function loadCloudDatabase(){
   const headers={
     'Content-Type':'application/json',
