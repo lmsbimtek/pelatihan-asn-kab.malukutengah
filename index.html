@@ -2039,6 +2039,47 @@ async function retakeTesAkhir(id){
   const rows=await r.json();
   return rows.map(x=>({t:Number(x.client_ts)||0,a:x.action}));
 }
+ function hydrateUserFromLogs(p, logs = []) {
+  const u = {
+    ...p,
+    ex: { ...(p.ex || {}) },
+    m: { ...(p.m || {}) },
+    kz: { ...(p.kz || {}) }
+  };
+
+  for (const l of logs) {
+    const txt = String(l?.a || '');
+    const ts = Number(l?.t || 0) || Date.now();
+
+    const mPre = txt.match(/Selesai Tes Awal.*?nilai\s+(\d+(?:[.,]\d+)?)/i);
+    if (mPre) {
+      const score = Number(String(mPre[1]).replace(',', '.'));
+      u.ex.tesAwal = {
+        ...(u.ex.tesAwal || {}),
+        done: true,
+        score: Math.max(Number(u.ex.tesAwal?.score || 0), score),
+        end: u.ex.tesAwal?.end || ts
+      };
+    }
+
+    const mMod = txt.match(/Menyelesaikan Modul\s+(\d+)/i);
+    if (mMod) {
+      const k = 'mod' + mMod[1];
+      u.m[k] = { ...(u.m[k] || {}), done: true, last: Math.max(Number(u.m[k]?.last || 0), ts) };
+    }
+
+    const mQuiz = txt.match(/Kuis Modul\s+(\d+).*?nilai\s+(\d+(?:[.,]\d+)?)/i);
+    if (mQuiz) {
+      const k = 'kuis' + mQuiz[1];
+      const score = Number(String(mQuiz[2]).replace(',', '.'));
+      const prev = u.kz[k] || {};
+      const att = Array.isArray(prev.att) ? [...prev.att] : [];
+      if (!att.length) att.push({ score, t: ts });
+      u.kz[k] = { ...prev, done: true, best: Math.max(Number(prev.best || 0), score), att };
+    }
+  }
+  return u;
+}
 async function detail(id){
  const p=DB.users.find(x=>x.id===id),fs=finalScore(p);
  if(!p)return;
