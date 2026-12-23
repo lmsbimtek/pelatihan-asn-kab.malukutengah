@@ -874,7 +874,7 @@ async function submitExam(k,auto){
       delete U.ex[k].pendingGrade;
      }
     }
-    try{await cloudRequest('lms-data',{action:'save',database:DB});}catch(syncErr){console.warn('Cloud sync setelah ujian:',syncErr);}
+    try{if(typeof cloudRequest==='function'){await cloudRequest('lms-data',{action:'save',database:DB});}}catch(syncErr){console.warn('Cloud sync setelah ujian:',syncErr);}
    }catch(gradeErr){
     const msg=String(gradeErr?.message||'');
     const isIncompleteErr=/soal|lengkap|jumlah|jawaban|400/i.test(msg)||gradeErr?.status===400;
@@ -890,7 +890,7 @@ async function submitExam(k,auto){
      e.pendingGrade=true;
      e.done=true;
     }
-    try{await cloudRequest('lms-data',{action:'save',database:DB});}catch(syncErr){console.warn('Cloud sync setelah simpan jawaban:',syncErr);}
+    try{if(typeof cloudRequest==='function'){await cloudRequest('lms-data',{action:'save',database:DB});}}catch(syncErr){console.warn('Cloud sync setelah simpan jawaban:',syncErr);}
    }
   }else{
    gradeExamLocally(qs,normAns,e);
