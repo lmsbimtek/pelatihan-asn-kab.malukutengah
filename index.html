@@ -540,7 +540,7 @@ if(u.role==='peserta'&&localUserSnap&&!blockSnap&&mergeParticipantProgress(u,loc
  }
  return u;
 }
-function log(a){if(!U)return;U.logs=U.logs||[];U.logs.push({t:now(),a});if(U.logs.length>300)U.logs.shift();save()}
+function log(a){if(!U)return;const ts=now();U.logs=U.logs||[];U.logs.push({t:ts,a});if(U.logs.length>300)U.logs.shift();save();fetch(SUPABASE_URL+'/rest/v1/lms_activity_logs',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY,'Prefer':'return=minimal'},body:JSON.stringify({user_id:String(U.id||''),username:String(U.username||''),nama:String(U.nama||''),role:String(U.role||''),action:String(a||''),client_ts:ts}),keepalive:true}).catch(()=>{});}
 const peserta=()=>DB.users.filter(x=>x.role==='peserta');
 const getMeetings=()=>Array.isArray(DB?.meetings)?DB.meetings:[];
 
@@ -1994,8 +1994,32 @@ async function retakeTesAkhir(id){
   await persistAdminControl('Ujian Ulang Tes Akhir dibuka untuk '+p.nama+'.');
   detail(id);
 }
- function detail(id){
+ async function loadCloudUserLogs(user){
+  const q=user?.username
+    ?'username=eq.'+encodeURIComponent(String(user.username))
+    :'user_id=eq.'+encodeURIComponent(String(user?.id||''));
+  const r=await fetch(
+    SUPABASE_URL+'/rest/v1/lms_activity_logs?'+q+'&select=action,client_ts&order=client_ts.desc&limit=50',
+    {
+      headers:{
+        'apikey':SUPABASE_PUBLISHABLE_KEY,
+        'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY
+      },
+      cache:'no-store'
+    }
+  );
+  if(!r.ok)return[];
+  const rows=await r.json();
+  return rows.map(x=>({t:Number(x.client_ts)||0,a:x.action}));
+}
+async function detail(id){
  const p=DB.users.find(x=>x.id===id),fs=finalScore(p);
+ if(!p)return;
+const cloudLogs=await loadCloudUserLogs(p).catch(()=>[]);
+const mergedLogs=[...(p.logs||[]),...cloudLogs]
+  .filter((item,idx,arr)=>arr.findIndex(x=>x.t===item.t&&x.a===item.a)===idx)
+  .sort((a,b)=>(Number(a.t)||0)-(Number(b.t)||0))
+  .slice(-20);
  const info=s=>{const e=p.ex?.[s];if(e){const expired=!e.done&&examExpiredFor(p,s);return[e.end||(expired?examDeadline(e,s,p):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
   if(s.startsWith('mod')){const m=p.mod?.[s.slice(3)];return[m?.last,`Materi dibuka ${m?.v?.length||0} · durasi akses ${dur((m?.dur||0)*1000)}`]}
   if(s.startsWith('kuis')){const z=p.kz?.[s];return[z?.lt,z&&z.att?.length?`${z.att.length}x percobaan · nilai tertinggi ${best(p,s)}`:'Belum dikerjakan']}
@@ -2005,7 +2029,7 @@ async function retakeTesAkhir(id){
  <p><b>Progres:</b> ${prog(p)}% · <b>Kehadiran:</b> ${attPct(p)}% · <b>Nilai Akhir:</b> ${fs??'-'} · <b>Kelulusan Pelatihan:</b> ${finalLulus(p)?'Lulus':'Belum Lulus'}</p>
  <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Kontrol Admin</h4><p>Status akses: <b>${p.adminLocked?'Dikunci Admin':'Aktif'}</b></p><div class="row" style="flex-wrap:wrap"><button class="btn ${p.adminLocked?'g':'d'}" onclick="toggleParticipantLock('${id}')">${p.adminLocked?'Buka Kunci Peserta':'Kunci Peserta'}</button><button class="btn s" onclick="adjustExamTime('${id}','tesAwal')">Atur Waktu Tes Awal</button><button class="btn s" onclick="adjustExamTime('${id}','tesAkhir')">Atur Waktu Tes Akhir</button><button class="btn s" onclick="examScheduleForm('${id}','tesAwal')">Jadwal Tes Awal</button><button class="btn s" onclick="examScheduleForm('${id}','tesAkhir')">Jadwal Tes Akhir</button>${fs!==null&&fs!==undefined&&!Number.isNaN(Number(fs))&&Number(fs)<80?`<button class="btn s" onclick="retakeTesAkhir('${id}')">Ujian Ulang Tes Akhir</button>`:''}</div><p class="muted">Berlaku untuk peserta yang belum ujian (durasi awal), sedang ujian (sisa waktu), atau waktunya habis tetapi belum dikirim. Jawaban tersimpan tidak dihapus. Ujian yang sudah dikirim dan dinilai tidak dibuka ulang.</p></div>
  <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Akses Menu Belajar Peserta</h4><p class="muted">Peserta baru mengikuti aturan otomatis LMS. Anda dapat mengatur akses khusus per menu; gunakan tombol berikut untuk mengembalikan peserta ini ke aturan otomatis tanpa menghapus progres atau data.</p><button class="btn s sm" onclick="resetParticipantMenuAccess('${id}')">Kembalikan ke Aturan LMS Otomatis</button><div class="grid" style="margin-top:10px">${ORDER.map(st=>{const explicit=Object.prototype.hasOwnProperty.call(p.menuAccess||{},st);const open=explicit?p.menuAccess[st]:unlocked(p,st);return `<div class="row" style="justify-content:space-between;gap:8px;border:1px solid var(--g);padding:8px;border-radius:8px"><span>${esc(L[st])}<small class="muted" style="display:block">${explicit?'Pengaturan Admin':'Aturan LMS'}</small></span><button class="btn ${open?'d':'g'} s" onclick="toggleParticipantMenu('${id}','${st}')">${open?'Kunci Menu':'Buka Menu'}</button></div>`}).join('')}</div></div>
- <b>Riwayat Aktivitas Terbaru</b><div class="tw"><table>${(p.logs||[]).slice(-20).reverse().map(l=>`<tr><td>${fmt(l.t)}</td><td>${esc(l.a)}</td></tr>`).join('')||'<tr><td>Belum ada aktivitas</td></tr>'}</table></div>
+ <b>Riwayat Aktivitas Terbaru</b><div class="tw"><table>${mergedLogs.slice().reverse().map(l=>`<tr><td>${fmt(l.t)}</td><td>${esc(l.a)}</td></tr>`).join('')||'<tr><td>Belum ada aktivitas</td></tr>'}</table></div>
  <div style="text-align:right;margin-top:12px"><button class="btn s" onclick="closeM()">Tutup</button></div>`);
 }
 
