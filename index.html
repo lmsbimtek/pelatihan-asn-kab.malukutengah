@@ -2090,9 +2090,10 @@ const mergedLogs=[...(p.logs||[]),...cloudLogs]
   .slice(-20);
  const pView=hydrateUserFromLogs(p,mergedLogs);
  const fs=finalScore(pView);
- const info=s=>{const e=pView.ex?..[s];if(e){const expired=!e.done&&examExpiredFor(p,s);return[e.end||(expired?examDeadline(e,s,p):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
+ const info=s=>{const e=pView.ex?.[s];if(e){const expired=!e.done&&examExpiredFor(pView,s);return[e.end||(expired?examDeadline(e,s,pView):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
   if(s.startsWith('mod')){const m=pView.mod?.[s.slice(3)];return[m?.last,`Materi dibuka ${m?.v?.length||0} · durasi akses ${dur((m?.dur||0)*1000)}`]}
   if(s.startsWith('kuis')){const z=pView.kz?.[s];return[z?.lt,z&&z.att?.length?`${z.att.length}x percobaan · nilai tertinggi ${best(pView,s)}`:'Belum dikerjakan']}
+  return['','']};
   return['','']};
  modal(`<h3 style="margin-top:0">${esc(p.nama)}</h3><div class="muted">${esc(p.jabatan||'-')} · ${esc(p.instansi)} · ${esc(p.kab)} · ${esc(p.prov)} · @${esc(p.username)}</div>
  <div class="tw" style="margin-top:12px"><table><tr><th>Kegiatan</th><th>Status</th><th>Waktu Terakhir</th><th>Keterangan</th></tr>${STEPS.map(s=>{const i=info(s),expiredExam=(s==='tesAwal'||s==='tesAkhir')&&examExpiredFor(pView,s);return `<tr><td>${L[s]}</td><td>${isDone(pView,s)?'🟢 Selesai':expiredExam?'🔴 Waktu Ujian Selesai':unlocked(p,s)?'🟡 Berlangsung':'🔒 Terkunci'}</td><td>${fmt(i[0])}</td><td>${esc(i[1])}</td></tr>`}).join('')}</table></div>
