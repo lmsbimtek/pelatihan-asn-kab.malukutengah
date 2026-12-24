@@ -2096,6 +2096,21 @@ const mergedLogs=[...(p.logs||[]),...cloudLogs]
  const pView=hydrateUserFromLogs(p,mergedLogs);
  pView._mergedLogs = mergedLogs;
  ADMIN_VIEW_CACHE.set(p.id, pView);
+ (()=>{
+  const tb = document.querySelector('#atab table, .card.tw table');
+  if(!tb || typeof ADMIN_VIEW_CACHE==='undefined') return;
+  tb.querySelectorAll('tr').forEach(tr=>{
+    const btn = tr.querySelector('button[onclick*="detail("]');
+    const m = btn?.getAttribute('onclick')?.match(/detail\('([^']+)'\)/);
+    if(!m) return;
+    const v = ADMIN_VIEW_CACHE.get(m[1]);
+    const logs = v?._mergedLogs;
+    if(!Array.isArray(logs) || !logs.length) return;
+    const last = [...logs].filter(x=>x&&(x.t||x.a)).sort((a,b)=>(Number(a?.t)||0)-(Number(b?.t)||0)).slice(-1)[0];
+    const td = tr.querySelectorAll('td')[6];
+    if(td && last) td.textContent = `${fmt(last.t)} – ${last.a}`;
+  });
+})();
  const fs=finalScore(pView);
  const info=s=>{const e=pView.ex?.[s];if(e){const expired=!e.done&&examExpiredFor(pView,s);return[e.end||(expired?examDeadline(e,s,pView):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
   if(s.startsWith('mod')){const m=pView.mod?.[s.slice(3)];return[m?.last,`Materi dibuka ${m?.v?.length||0} · durasi akses ${dur((m?.dur||0)*1000)}`]}
