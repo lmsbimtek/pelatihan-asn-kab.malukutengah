@@ -2060,6 +2060,16 @@ async function retakeTesAkhir(id){
         end: u.ex.tesAwal?.end || ts
       };
     }
+   const mPost = txt.match(/Selesai Tes Akhir.*?nilai\s+(\d+(?:[.,]\d+)?)/i);
+if (mPost) {
+  const score = Number(String(mPost[1]).replace(',', '.'));
+  u.ex.tesAkhir = {
+    ...(u.ex.tesAkhir || {}),
+    done: true,
+    score: Math.max(Number(u.ex.tesAkhir?.score || 0), score),
+    end: u.ex.tesAkhir?.end || ts
+  };
+}
 
     const mMod = txt.match(/Menyelesaikan Modul\s+(\d+)/i);
     if (mMod) {
