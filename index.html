@@ -2094,6 +2094,7 @@ const mergedLogs=[...(p.logs||[]),...cloudLogs]
   .sort((a,b)=>(Number(a.t)||0)-(Number(b.t)||0))
   .slice(-20);
  const pView=hydrateUserFromLogs(p,mergedLogs);
+ pView._mergedLogs = mergedLogs;
  ADMIN_VIEW_CACHE.set(p.id, pView);
  const fs=finalScore(pView);
  const info=s=>{const e=pView.ex?.[s];if(e){const expired=!e.done&&examExpiredFor(pView,s);return[e.end||(expired?examDeadline(e,s,pView):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
