@@ -2080,6 +2080,11 @@ async function retakeTesAkhir(id){
   }
   return u;
 }
+ const ADMIN_VIEW_CACHE = new Map();
+
+function getAdminViewUser(p) {
+  return ADMIN_VIEW_CACHE.get(p.id) || p;
+}
 async function detail(id){
  const p=DB.users.find(x=>x.id===id);
  if(!p)return;
@@ -2089,6 +2094,7 @@ const mergedLogs=[...(p.logs||[]),...cloudLogs]
   .sort((a,b)=>(Number(a.t)||0)-(Number(b.t)||0))
   .slice(-20);
  const pView=hydrateUserFromLogs(p,mergedLogs);
+ ADMIN_VIEW_CACHE.set(p.id, pView);
  const fs=finalScore(pView);
  const info=s=>{const e=pView.ex?.[s];if(e){const expired=!e.done&&examExpiredFor(pView,s);return[e.end||(expired?examDeadline(e,s,pView):''),e.done?'Nilai '+e.score+' · pindah tab '+(e.tabs||0)+'x':expired?'Waktu Ujian Selesai':'Sedang dikerjakan']};
   if(s.startsWith('mod')){const m=pView.mod?.[s.slice(3)];return[m?.last,`Materi dibuka ${m?.v?.length||0} · durasi akses ${dur((m?.dur||0)*1000)}`]}
