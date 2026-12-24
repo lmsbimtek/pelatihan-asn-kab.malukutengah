@@ -584,10 +584,9 @@ function isDone(p,st){
  if(st==='tesAwal'||st==='tesAkhir')return !!p?.ex?.[st]?.done;
 if(st==='mod1'||st==='mod2'){
   const n=st.slice(3);
-  const nextQuiz=n==='1'?'kuis1':'kuis2';
-  return p?.mod?.[n]?.done===true||quizCompleted(p,nextQuiz)||!!p?.ex?.tesAkhir?.done;
- }
- if(st==='kuis1'||st==='kuis2')return quizCompleted(p,st);
+  const mObj=p?.m?.['mod'+n]||p?.mod?.[n]||p?.m?.[n];
+  return Boolean(mObj?.done||mObj?.last);
+} if(st==='kuis1'||st==='kuis2')return quizCompleted(p,st);
  if(st==='laporan')return allStepsDone(p);
  return false;
 }
@@ -671,7 +670,7 @@ function attTime(p){
 }
 function finalScore(p){const ta=p.ex?.tesAkhir;if(!ta||!ta.done)return null;const s=Number(ta.score);return Number.isFinite(s)?Math.round((0.25*attPct(p)+0.75*s)*100)/100:null}
 const sc=e=>e?.done?e.score:'-';
-const best=(p,k)=>{const a=p.kz?.[k]?.att||[];return a.length?Math.max(...a.map(x=>x.s)):'-'};
+const best=(p,k)=>{const a=(p?.kz?.[k]?.att||[]).map(x=>Number(x?.s??x?.score)).filter(Number.isFinite);return a.length?Math.max(...a):'-';};
 function kpi(l,v){return `<div class="card" style="margin:0"><div class="muted">${l}</div><div style="font-size:24px;font-weight:700;color:var(--p)">${v}</div></div>`}
 function pager(total,cur,key){const pages=Math.max(1,Math.ceil(total/PER));return `<div class="pager"><span class="muted">${total} data · hal ${cur+1}/${pages}</span><button class="btn sm s" ${cur<=0?'disabled':''} onclick="setPg('${key}',${cur-1})">‹ Sebelumnya</button><button class="btn sm s" ${cur>=pages-1?'disabled':''} onclick="setPg('${key}',${cur+1})">Berikutnya ›</button></div>`}
 window.setPg=(k,n)=>{if(k==='peserta'){S.pf.pg=n;drawPT()}else if(k==='daftarHadir'){S.dhf.pg=n;drawDH()}else{S.kf.pg=n;drawHD()}};
