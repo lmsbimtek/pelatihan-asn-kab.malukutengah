@@ -2096,6 +2096,12 @@ const mergedLogs=[...(p.logs||[]),...cloudLogs]
  const pView=hydrateUserFromLogs(p,mergedLogs);
  pView._mergedLogs = mergedLogs;
  ADMIN_VIEW_CACHE.set(p.id, pView);
+ p.logs = mergedLogs;
+p.ex = { ...(p.ex || {}), ...(pView.ex || {}) };
+p.m  = { ...(p.m  || {}), ...(pView.m  || {}) };
+p.kz = { ...(p.kz || {}), ...(pView.kz || {}) };
+try { if (typeof KEY !== 'undefined' && typeof DB !== 'undefined') localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {}
+if (typeof cloudSave === 'function') { try { cloudSave(); } catch (e) {} }
  (()=>{
   const tb = document.querySelector('#atab table, .card.tw table');
   if(!tb || typeof ADMIN_VIEW_CACHE==='undefined') return;
