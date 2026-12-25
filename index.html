@@ -1943,8 +1943,35 @@ async function confirmDelAllPeserta(){
   catch(e){toast(`Peserta dihapus di browser, tetapi gagal menyimpan ke cloud: ${e.message}. Jangan login ulang sebelum sinkronisasi diperbaiki.`,'err')}
  }else toast(`${before-DB.users.length} peserta dihapus di browser. Cloud belum aktif pada sesi ini, sehingga data cloud belum diubah.`,'warn');
 }
-function delP(id){const p=DB.users.find(x=>x.id===id);
- modal(`<h3 style="margin-top:0">Hapus Peserta</h3><p>Hapus <b>${esc(p.nama)}</b> beserta seluruh progres, nilai, dan riwayat? Tindakan ini tidak dapat dibatalkan.</p><div class="row" style="justify-content:flex-end"><button class="btn s" onclick="closeM()">Batal</button><button class="btn d" onclick="DB.users=DB.users.filter(x=>x.id!=='${id}');save();closeM();toast('Peserta dihapus.','ok');drawPT()">Hapus</button></div>`)}
+async function deletePesertaById(id) {
+  DB.users = DB.users.filter((x) => String(x.id) !== String(id));
+
+  try {
+    if (typeof ADMIN_VIEW_CACHE !== 'undefined' && ADMIN_VIEW_CACHE?.clear) {
+      ADMIN_VIEW_CACHE.clear();
+    }
+  } catch (e) {}
+
+  if (typeof save === 'function' && !save()) return;
+
+  closeM();
+  if (typeof drawPT === 'function') drawPT();
+
+  if (typeof CLOUD_TOKEN !== 'undefined' && CLOUD_TOKEN && typeof cloudRequest === 'function') {
+    try {
+      if (typeof CLOUD_TIMER !== 'undefined') clearTimeout(CLOUD_TIMER);
+      await cloudRequest('lms-data', { action: 'save', database: DB });
+      toast('Peserta dihapus dan tersimpan ke cloud.', 'ok');
+    } catch (e) {
+      toast(`Peserta dihapus di browser, tetapi gagal simpan ke cloud: ${e.message}`, 'err');
+    }
+  } else {
+    toast('Peserta dihapus.', 'ok');
+  }
+}
+ 
+ function delP(id){const p=DB.users.find(x=>x.id===id);
+ modal(`<h3 style="margin-top:0">Hapus Peserta</h3><p>Hapus <b>${esc(p.nama)}</b> beserta seluruh progres, nilai, dan riwayat? Tindakan ini tidak dapat dibatalkan.</p><div class="row" style="justify-content:flex-end"><button class="btn s" onclick="closeM()">Batal</button><button class="btn d" onclick="deletePesertaById('${id}')">Hapus</button></div>`)}
 function resetPw(id){const p=DB.users.find(x=>x.id===id);
  modal(`<h3 style="margin-top:0">Reset Password – ${esc(p.nama)}</h3><label>Password Baru</label><div class="pw"><input id="rp" type="password" oninput="document.getElementById('rm').innerHTML=strengthHtml(this.value)"><button type="button" onclick="tgl('rp',this)">Tampilkan</button></div><div id="rm"></div><div class="err" id="re"></div>
  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn s" onclick="closeM()">Batal</button><button class="btn" onclick="doReset('${id}')">Simpan</button></div>`)}
