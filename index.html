@@ -1439,7 +1439,9 @@ async function doLogin(mode){
  try{
   const r=await cloudLogin(u,p);
   if(r.role!==(mode==='admin'?'admin':'peserta')){CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}throw new Error('Akun ini tidak memiliki akses untuk halaman login tersebut.');}
-  U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login cloud berhasil');save();toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');S.v='dash';render();return;
+  U=r;try{sessionStorage.setItem(SK,r.id)}catch(e){};log('Login cloud berhasil');save();toast('Login cloud berhasil. Selamat datang, '+r.nama,'ok');
+  if(typeof hydrateAllUsersInDB==='function'){hydrateAllUsersInDB(false);}
+  S.v='dash';render();return;
  }catch(cloudErr){
     CLOUD_TOKEN=null;try{sessionStorage.removeItem(CK)}catch(e){}
     if([401,403].includes(cloudErr.status)){le.textContent=cloudErr.message||'Username atau password salah.';return}
@@ -1449,6 +1451,7 @@ async function doLogin(mode){
       const cloudDb=await loadCloudDatabase();
       if(cloudDb&&Array.isArray(cloudDb.users)&&cloudDb.users.length){
         DB=cloudDb;
+       if(typeof hydrateAllUsersInDB==='function'){hydrateAllUsersInDB(false);}
         save();
         usedCloudDb=true;
       }
@@ -2090,7 +2093,26 @@ if (mPost) {
   return u;
 }
  const ADMIN_VIEW_CACHE = new Map();
-
+function hydrateAllUsersInDB(saveToCloud = false) {
+  if (!Array.isArray(DB?.users) || typeof hydrateUserFromLogs !== 'function') return false;
+  let changed = false;
+  DB.users = DB.users.map((u) => {
+    if (!u || u.role !== 'peserta') return u;
+    const logs = Array.isArray(u.logs) ? u.logs : [];
+    if (!logs.length) return u;
+    const hydrated = hydrateUserFromLogs(u, logs);
+    const sameEx = JSON.stringify(u.ex || {}) === JSON.stringify(hydrated.ex || {});
+    const sameM = JSON.stringify(u.m || {}) === JSON.stringify(hydrated.m || {});
+    const sameKz = JSON.stringify(u.kz || {}) === JSON.stringify(hydrated.kz || {});
+    if (!sameEx || !sameM || !sameKz) changed = true;
+    return { ...u, ex: hydrated.ex, m: hydrated.m, kz: hydrated.kz, logs };
+  });
+  try { if (typeof KEY !== 'undefined') localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {}
+  if (changed && saveToCloud && typeof cloudSave === 'function') {
+    try { cloudSave(); } catch (e) {}
+  }
+  return changed;
+}
 function getAdminViewUser(p) {
   return ADMIN_VIEW_CACHE.get(p.id) || p;
 }
