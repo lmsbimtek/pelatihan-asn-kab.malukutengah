@@ -1924,7 +1924,20 @@ async function savePeserta(id){
  let p=id?DB.users.find(x=>x.id===id):null;
  if(!p){p={id:uid(),role:'peserta',ex:{},kz:{},mod:{},att:{},logs:[],seen:{},fail:0,lock:0};DB.users.push(p)}
  Object.assign(p,v);if(pw)p.pass=await mkPass(pw);
- if(save()){closeM();toast(id?'Data peserta berhasil diperbarui.':'Peserta berhasil ditambahkan.','ok');drawPT()}
+ if (!save()) return;
+  closeM();
+  drawPT();
+  toast(id ? 'Data peserta berhasil diperbarui.' : 'Peserta berhasil ditambahkan.', 'ok');
+
+  if (typeof CLOUD_TOKEN !== 'undefined' && CLOUD_TOKEN && typeof cloudRequest === 'function') {
+    try {
+      if (typeof CLOUD_TIMER !== 'undefined') clearTimeout(CLOUD_TIMER);
+      await cloudRequest('lms-data', { action: 'save', database: DB });
+      toast('Tersimpan ke cloud.', 'ok');
+    } catch (e) {
+      toast(`Gagal simpan ke cloud: ${e.message}`, 'err');
+    }
+  }
 }
 function delAllPeserta(){
  const total=DB.users.filter(x=>x.role==='peserta').length;
