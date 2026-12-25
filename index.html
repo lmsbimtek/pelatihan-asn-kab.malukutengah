@@ -1929,7 +1929,7 @@ async function savePeserta(id){
   drawPT();
   toast(id ? 'Data peserta berhasil diperbarui.' : 'Peserta berhasil ditambahkan.', 'ok');
 
-  if (typeof CLOUD_TOKEN !== 'undefined' && CLOUD_TOKEN && typeof cloudRequest === 'function') {
+  if (typeof cloudRequest === 'function') {
     try {
       if (typeof CLOUD_TIMER !== 'undefined') clearTimeout(CLOUD_TIMER);
       await cloudRequest('lms-data', { action: 'save', database: DB });
