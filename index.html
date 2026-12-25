@@ -2172,8 +2172,9 @@ function hydrateAllUsersInDB(saveToCloud = false) {
   }
 
   if (forceRender && typeof render === 'function' && U?.role === 'admin') {
-    render();
-  }
+  try { if (typeof ADMIN_VIEW_CACHE !== 'undefined' && ADMIN_VIEW_CACHE?.clear) ADMIN_VIEW_CACHE.clear(); } catch (e) {}
+  render();
+}
 }
 function getAdminViewUser(p) {
   return ADMIN_VIEW_CACHE.get(p.id) || p;
