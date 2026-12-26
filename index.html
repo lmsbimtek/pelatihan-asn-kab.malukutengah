@@ -1467,7 +1467,7 @@ async function doLogin(mode){
     }else{
       log('Login lokal (belum cloud)');
       save();
-      toast('Login lokal berhasil. Data belum tentu tersinkron ke cloud.','ok');
+     toast('Login lokal berhasil. Sinkronisasi cloud belum aktif/gagal; cek konsol.','ok');
     }
     S.v='dash';render();
   }
