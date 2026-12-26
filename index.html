@@ -417,10 +417,8 @@ function save(){
     ensureActiveUserInDb();
     localStorage.setItem(KEY,JSON.stringify(DB));
     if(CLOUD_POLL_BUSY)POLL_DIRTY=true;
-    if(CLOUD_TOKEN){
       if(CLOUD_BUSY){CLOUD_SAVE_PENDING=true}
       else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1500)}
-    }
     return true;
   }catch(e){toast('Penyimpanan browser penuh. Kurangi ukuran file materi.','err');return false}
 }
