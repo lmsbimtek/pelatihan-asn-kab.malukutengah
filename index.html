@@ -407,11 +407,11 @@ function save(){
     }
    }
   }catch(mergeErr){}
-  localStorage.setItem(KEY,JSON.stringify(DB));
+  try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(lsErr){if(!window.__LMS_LS_WARNED){window.__LMS_LS_WARNED=true;console.warn('localStorage penuh:',lsErr);}}
   if(CLOUD_POLL_BUSY)POLL_DIRTY=true;
   if(CLOUD_TOKEN){
    if(CLOUD_BUSY){CLOUD_SAVE_PENDING=true}
-   else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),300)}
+   else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1800)}
   }
   return true;
  }catch(e){toast('Penyimpanan browser penuh. Kurangi ukuran file materi.','err');return false}
