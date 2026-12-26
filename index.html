@@ -1265,7 +1265,6 @@ function openMat(n,id){
  const v=document.getElementById('viewer');
  if(v)v.innerHTML=`<div class="card"><b>${esc(x.title)}</b> <span class="badge">${esc(x.type)}</span><p class="muted">${esc(x.desc)}</p>${viewerHtml(x)}${x.url?`<div style="margin-top:10px"><a href="${esc(x.url)}" target="_blank" rel="noopener">Buka di tab baru ↗</a></div>`:''}</div>`;
  clearInterval(ticker);ticker=setInterval(()=>{m.dur=(m.dur||0)+15;save()},15000);
- if(!wasDone&&isDone(U,'mod'+n)){toast(`Modul ${n} selesai. Kuis Modul ${n} terbuka.`,'ok');log(`Modul ${n} selesai`);if(CLOUD_TOKEN)cloudSave();render()}
 }
  function selesaiModul(n){
  const mats=DB.mods[n]||[];
