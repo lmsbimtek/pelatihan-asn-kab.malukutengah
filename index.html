@@ -458,7 +458,7 @@ async function cloudRequest(fn,body,token=CLOUD_TOKEN){
   return rows?.[0]?.database||null;
 }
 async function cloudSave(){
- if(!CLOUD_TOKEN||!DB)return;
+ if(!DB)return;
  if(CLOUD_BUSY){CLOUD_SAVE_PENDING=true;return}
  clearTimeout(CLOUD_TIMER);CLOUD_TIMER=null;CLOUD_SAVE_PENDING=false;
  try{
@@ -483,7 +483,7 @@ async function cloudSave(){
  catch(e){console.error('Cloud save:',e);toast('Perubahan tersimpan di browser, tetapi sinkronisasi cloud gagal: '+e.message,'err')}
  finally{
   CLOUD_BUSY=false;
- if(CLOUD_SAVE_PENDING&&CLOUD_TOKEN){CLOUD_SAVE_PENDING=false;clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1500)}
+ if(CLOUD_SAVE_PENDING){CLOUD_SAVE_PENDING=false;clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1500)}
  }
 }
 function flushCloudSaveKeepalive(){
