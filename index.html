@@ -2155,6 +2155,7 @@ function hydrateAllUsersInDB(saveToCloud = false) {
 
  async function syncAdminProgressOnEnter(forceRender = true) {
   if (!Array.isArray(DB?.users)) return;
+  let anyChange = false;
 
   if (typeof hydrateAllUsersInDB === 'function') {
     hydrateAllUsersInDB(false);
@@ -2171,7 +2172,6 @@ function hydrateAllUsersInDB(saveToCloud = false) {
 
     const concurrency = 4;
     let idx = 0;
-    let anyChange = false;
 
     async function worker() {
       while (idx < targets.length) {
