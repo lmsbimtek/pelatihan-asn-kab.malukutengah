@@ -391,30 +391,16 @@ function ensureActiveUserInDb(){
  }
 }
 function save(){
- try{
-  ensureActiveUserInDb();
   try{
-   const existingRaw=localStorage.getItem(KEY);
-   if(existingRaw){
-    const existingDb=JSON.parse(existingRaw);
-    if(existingDb&&Array.isArray(existingDb.users)&&Array.isArray(DB.users)){
-     for(const exU of existingDb.users){
-      if(!exU||exU.role!=='peserta')continue;
-      const exName=String(exU.username||'').trim().toLowerCase();
-      const curU=DB.users.find(x=>x.id===exU.id||(exName&&x.role==='peserta'&&String(x.username||'').trim().toLowerCase()===exName));
-      if(curU)mergeParticipantProgress(curU,exU);
-     }
+    ensureActiveUserInDb();
+    localStorage.setItem(KEY,JSON.stringify(DB));
+    if(CLOUD_POLL_BUSY)POLL_DIRTY=true;
+    if(CLOUD_TOKEN){
+      if(CLOUD_BUSY){CLOUD_SAVE_PENDING=true}
+      else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1500)}
     }
-   }
-  }catch(mergeErr){}
-  localStorage.setItem(KEY,JSON.stringify(DB));
-  if(CLOUD_POLL_BUSY)POLL_DIRTY=true;
-  if(CLOUD_TOKEN){
-   if(CLOUD_BUSY){CLOUD_SAVE_PENDING=true}
-   else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1500)}
-  }
-  return true;
- }catch(e){toast('Penyimpanan browser penuh. Kurangi ukuran file materi.','err');return false}
+    return true;
+  }catch(e){toast('Penyimpanan browser penuh. Kurangi ukuran file materi.','err');return false}
 }
 async function cloudRequest(fn,body,token=CLOUD_TOKEN){
   const key=(typeof SUPABASE_PUBLISHABLE_KEY!=='undefined'?SUPABASE_PUBLISHABLE_KEY:'')||token||'';
