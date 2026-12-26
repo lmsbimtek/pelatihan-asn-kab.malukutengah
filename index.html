@@ -3100,7 +3100,8 @@ function toggleMeetingAtt(userId,meetingId,statusVal,checked){
  p.att.updatedBy=U?.username||'admin';
  p.updatedAt = stamp;
  if(save()){
-  if(CLOUD_TOKEN){window.__ATT_DIRTY=true;clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>Promise.resolve(cloudSave()).finally(()=>{window.__ATT_DIRTY=false;}),600)}
+  window.__ATT_DIRTY=true;clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>Promise.resolve(cloudSave()).finally(()=>{window.__ATT_DIRTY=false;}),600);
+}
   drawDH();
   const kpiBox=document.getElementById('dhKpiGrid');
   if(kpiBox)kpiBox.innerHTML=renderDhKpis();
