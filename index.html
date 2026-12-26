@@ -375,6 +375,28 @@ if(sEx.done&&!tEx?.done&&!isResetByAdmin&&!isTargetReset){
   curLogs.sort((a,b)=>(Number(a.t)||0)-(Number(b.t)||0));
   targetUser.logs=curLogs.slice(-300);
  }
+ const sAtt=sourceUser.att;
+if(sAtt&&typeof sAtt==='object'){
+  targetUser.att=targetUser.att||{};
+  const tAtt=targetUser.att;
+  const sMeets=sAtt.meetings||{};
+  if(Object.keys(sMeets).length){
+    tAtt.meetings=tAtt.meetings||{};
+    Object.keys(sMeets).forEach(mId=>{
+      const sm=sMeets[mId],tm=tAtt.meetings[mId];
+      if(!tm||Number(sm?.t||0)>=Number(tm?.t||0)){
+        tAtt.meetings[mId]=JSON.parse(JSON.stringify(sm));
+        changed=true;
+      }
+    });
+  }
+  const sStamp=Number(sAtt.updatedAt||0),tStamp=Number(tAtt.updatedAt||0);
+  if(sStamp>=tStamp){
+    if(sAtt.st){tAtt.st=sAtt.st;changed=true;}
+    if(sAtt.manualScore!==undefined&&sAtt.manualScore!==null&&sAtt.manualScore!==''){tAtt.manualScore=sAtt.manualScore;changed=true;}
+    if(sStamp>tStamp){tAtt.updatedAt=sStamp;tAtt.updatedBy=sAtt.updatedBy||sourceUser.username||'admin';changed=true;}
+  }
+}
  return changed;
 }
 function ensureActiveUserInDb(){
