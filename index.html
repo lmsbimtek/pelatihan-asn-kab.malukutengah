@@ -407,11 +407,11 @@ function save(){
     }
    }
   }catch(mergeErr){}
-  try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(lsErr){if(!window.__LMS_LS_WARNED){window.__LMS_LS_WARNED=true;console.warn('localStorage penuh:',lsErr);}}
+  localStorage.setItem(KEY,JSON.stringify(DB));
   if(CLOUD_POLL_BUSY)POLL_DIRTY=true;
   if(CLOUD_TOKEN){
    if(CLOUD_BUSY){CLOUD_SAVE_PENDING=true}
-   else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),1800)}
+   else{clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),300)}
   }
   return true;
  }catch(e){toast('Penyimpanan browser penuh. Kurangi ukuran file materi.','err');return false}
@@ -475,7 +475,7 @@ async function cloudSave(){
  catch(e){console.error('Cloud save:',e);toast('Perubahan tersimpan di browser, tetapi sinkronisasi cloud gagal: '+e.message,'err')}
  finally{
   CLOUD_BUSY=false;
-  if(CLOUD_SAVE_PENDING&&CLOUD_TOKEN){CLOUD_SAVE_PENDING=false;clearTimeout(CLOUD_TIMER);CLOUD_TIMER=setTimeout(()=>cloudSave(),2000)}
+  if(CLOUD_SAVE_PENDING&&CLOUD_TOKEN){CLOUD_SAVE_PENDING=false;cloudSave()}
  }
 }
 function flushCloudSaveKeepalive(){
