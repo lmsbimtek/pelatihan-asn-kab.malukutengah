@@ -3424,14 +3424,36 @@ return `<div class="card tw"><h3 style="margin-top:0">Progres Peserta</h3><table
 }
  function aRekap(){
  const P=peserta();
- return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Rekap Nilai</h3><button class="btn s" onclick="exportCSV()">Export CSV</button></div><p class="muted">Standar kelulusan pelatihan (Nilai Akhir) adalah ≥ ${PASS_MIN}. Nilai Akhir = 25% Kehadiran + 75% Tes Akhir. Tes Awal tidak masuk rumus.</p></div>
+ return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Rekap Nilai</h3><button class="btn s" onclick="exportCSV()">Export Excel</button></div><p class="muted">Standar kelulusan pelatihan (Nilai Akhir) adalah ≥ ${PASS_MIN}. Nilai Akhir = 25% Kehadiran + 75% Tes Akhir. Tes Awal tidak masuk rumus.</p></div>
  <div class="card tw"><table><tr><th>Nama</th><th>Jabatan</th><th>Instansi</th><th>Kab/Kota</th><th>Provinsi</th><th>Tes Awal</th><th>Kuis 1</th><th>Kehadiran</th><th>Kuis 2</th><th>Tes Akhir</th><th>Nilai Akhir</th><th>Kelulusan Pelatihan</th></tr>
  ${P.map(p=>{const n=finalScore(p),k1=best(p,'kuis1'),k2=best(p,'kuis2'),ta=sc(p.ex?.tesAkhir),ket=n===null?'Belum Lulus':(n>=PASS_MIN&&n<=100?'Lulus':'Belum Lulus');return `<tr><td>${esc(p.nama)}</td><td>${esc(p.jabatan||'-')}</td><td>${esc(p.instansi)}</td><td>${esc(p.kab)}</td><td>${esc(p.prov)}</td><td>${sc(p.ex?.tesAwal)}</td><td>${k1}</td><td>${attPct(p)}</td><td>${k2}</td><td>${ta}</td><td><b>${n??'-'}</b></td><td><span class="badge ${ket==='Lulus'?'bg-ok':'bg-w'}">${ket}</span></td></tr>`}).join('')||'<tr><td colspan="12" class="empty">Belum ada peserta</td></tr>'}</table></div>`;
 }
 function exportCSV(){
- const h=['Nama','Jabatan','Instansi','Kab/Kota','Provinsi','TesAwal','Kuis1','Kehadiran','Kuis2','TesAkhir','NilaiAkhir','Keterangan'];
- const lines=[h.join(';'),...peserta().map(p=>{const n=finalScore(p),ket=n!==null&&n>=PASS_MIN&&n<=100?'Lulus':'Belum Lulus';return [p.nama,p.jabatan||'-',p.instansi,p.kab,p.prov,sc(p.ex?.tesAwal),best(p,'kuis1'),attPct(p),best(p,'kuis2'),sc(p.ex?.tesAkhir),n??'-',ket].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')})];
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));a.download='rekap_nilai.csv';a.click();
+  if(typeof XLSX==='undefined'){
+    if(typeof toast==='function') toast('Library Excel belum siap, coba muat ulang halaman.','warn');
+    return;
+  }
+  const rows=peserta().map(p=>{
+    const n=finalScore(p),ket=n==null?'Belum Lulus':(n>=PASS_MIN&&n<=100?'Lulus':'Belum Lulus');
+    return{
+      Nama:p.nama,
+      Jabatan:p.jabatan||'-',
+      Instansi:p.instansi,
+      'Kab/Kota':p.kab,
+      Provinsi:p.prov,
+      'Tes Awal':sc(p.ex?.tesAwal),
+      'Kuis 1':best(p,'kuis1'),
+      Kehadiran:attPct(p),
+      'Kuis 2':best(p,'kuis2'),
+      'Tes Akhir':sc(p.ex?.tesAkhir),
+      'Nilai Akhir':n??'-',
+      Keterangan:ket
+    };
+  });
+  const ws=XLSX.utils.json_to_sheet(rows);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Rekap Nilai');
+  XLSX.writeFile(wb,'rekap_nilai.xlsx');
 }
 
 /* ============ KONFIGURASI SUPABASE & PEMERIKSAAN KONEKSI ============ */
