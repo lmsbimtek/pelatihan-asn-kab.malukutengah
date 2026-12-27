@@ -3525,7 +3525,22 @@ async function initApp(){
     : false;
    try{sessionStorage.setItem(SK,U.id);localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
    if(gainedFromLocal)cloudSave();
-  }catch(e){CLOUD_TOKEN=null;U=null;try{sessionStorage.removeItem(CK);sessionStorage.removeItem(SK)}catch(x){};}
+ }catch(e){
+  try{
+    const cloudDb=await loadCloudDatabase();
+    if(cloudDb&&Array.isArray(cloudDb.users)&&cloudDb.users.length>1){
+      DB=cloudDb;
+      if(typeof hydrateAllUsersInDB==='function'){hydrateAllUsersInDB(false);}
+      const savedId=sessionStorage.getItem(SK);
+      U=(savedId&&DB.users.find(x=>String(x.id)===String(savedId)))||DB.users.find(x=>x.role==='admin')||null;
+      try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(x){}
+    }else{
+      CLOUD_TOKEN=null;U=null;try{sessionStorage.removeItem(CK);sessionStorage.removeItem(SK);}catch(x){}
+    }
+  }catch(err){
+    CLOUD_TOKEN=null;U=null;try{sessionStorage.removeItem(CK);sessionStorage.removeItem(SK);}catch(x){}
+  }
+}
  }
  render();
 }
