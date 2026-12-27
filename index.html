@@ -3542,6 +3542,20 @@ async function initApp(){
   }
 }
  }
+ if (!DB || !Array.isArray(DB.users) || DB.users.length <= 1) {
+  try {
+    const cloudDb = await loadCloudDatabase();
+    if (cloudDb && Array.isArray(cloudDb.users) && cloudDb.users.length > 1) {
+      DB = cloudDb;
+      if (typeof hydrateAllUsersInDB === 'function') hydrateAllUsersInDB(false);
+      const savedId = sessionStorage.getItem(SK);
+      U = (savedId && DB.users.find(x => String(x.id) === String(savedId))) || DB.users.find(x => x.role === 'admin') || U;
+      try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (x) {}
+    }
+  } catch (e) {
+    console.warn('Boot loadCloudDatabase gagal:', e);
+  }
+}
  render();
 }
 initApp();
