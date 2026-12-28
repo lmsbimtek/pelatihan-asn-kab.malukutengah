@@ -1153,14 +1153,15 @@ function quizView(k){
  const lastRes=S.lastQuizResult?.[k];
  const latestAtt=z.att.length?z.att[z.att.length-1]:null;
 const rawScore=lastRes?(lastRes.score??lastRes.nilai??lastRes.s):(latestAtt?(latestAtt.s??latestAtt.score??latestAtt.nilai):'-');
-const latestScore=(rawScore===undefined||rawScore===null||rawScore==='')?'-':rawScore;
- const hist=z.att.length?`<div class="muted" style="margin-top:8px">Riwayat percobaan (${z.att.length}x): ${z.att.map((a,i)=>`Percobaan ${i+1}: <b>${(a.s??a.score??a.nilai??'-')}</b> (${fmt(a.t)})`).join(' · ')}</div>`:'';
+const latestScore=cleanVal(rawScore);
+ const cleanVal=(v)=>(v===undefined||v===null||v===''||String(v).trim().toLowerCase()==='undefined')?'-':v;
+ const hist=z.att.length?`<div class="muted" style="margin-top:8px">Riwayat percobaan (${z.att.length}x): ${z.att.map((a,i)=>`Percobaan ${i+1}: <b>${cleanVal(a.s??a.score??a.nilai)}</b> (${fmt(a.t)})`).join(' · ')}</div>`:'';
  if(!qs.length)return `<div class="card">${completed?`<span class="badge bg-ok">🟢 Selesai (Nilai: ${topScore})</span>`:''}<div class="err">Belum ada soal kuis yang diinput oleh Admin. Hubungi Admin.</div></div>`;
  S.qk=k;S.qa=S.qa||{};S.qa[k]=normalizeExamAnswers(S.qa[k]);
  let resultBanner='';
  if(lastRes){
   const benInfo=Number.isFinite(lastRes.correct)?` (Benar ${lastRes.correct} dari ${lastRes.total} soal)`:'';
-  resultBanner=`<div class="res-banner pass"><div class="row" style="justify-content:space-between"><b>✅ Jawaban Kuis Dikirim — Nilai yang Diperoleh: ${(lastRes.score??lastRes.nilai??lastRes.s??latestScore)}${benInfo}</b><span class="badge bg-ok">Selesai</span></div><p style="margin:6px 0 0">Anda dapat melanjutkan ke kegiatan berikutnya atau mengulang kuis ini jika ingin meningkatkan nilai.</p></div>`;
+  resultBanner=`<div class="res-banner pass"><div class="row" style="justify-content:space-between"><b>✅ Jawaban Kuis Dikirim — Nilai yang Diperoleh: ${cleanVal(lastRes.score??lastRes.nilai??lastRes.s??latestScore)}${benInfo}</b><span class="badge bg-ok">Selesai</span></div><p style="margin:6px 0 0">Anda dapat melanjutkan ke kegiatan berikutnya atau mengulang kuis ini jika ingin meningkatkan nilai.</p></div>`;
  }
 
  const taking=isQuizTakingMode(k,z);
