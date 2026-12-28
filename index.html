@@ -1336,7 +1336,9 @@ function ensurePdfJs(cb){
       return;
     }
     try{
-      const pdf=await pdfjsLib.getDocument(blobUrl).promise;
+     const res = await fetch(blobUrl);
+     const buf = await res.arrayBuffer();
+     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
       const dpr=Math.min(window.devicePixelRatio||1, 3);
       const maxPages=Math.min(pdf.numPages, 25);
       box.innerHTML=`<div class="muted" style="margin-bottom:8px">Total ${pdf.numPages} halaman</div><div id="${boxId}_pages"></div>`;
