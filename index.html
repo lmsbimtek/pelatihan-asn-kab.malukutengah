@@ -1316,17 +1316,23 @@ function ensurePdfJs(cb){
   };
   s.onerror=()=>cb(null);
   document.head.appendChild(s);
+ function pdfSourceToBytes(src){
+  if(!src)return null;
+  const match = src.match(/^data:([^;]+);base64,(.+)$/s);
+  if(!match)return null;
+  const b64 = match[1].replace(/\s+/g,'');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
 }async function renderPdfSmart(boxId, rawSrc, fileName, isMobile){
   const box=document.getElementById(boxId);
   if(!box || box.dataset.pdfBusy==='1')return;
   box.dataset.pdfBusy='1';
   const blobUrl=pdfSourceToBlobUrl(rawSrc);
 
-  if(!isMobile){
-    box.innerHTML=`<iframe class="v" src="${blobUrl}" style="width:100%;height:75vh;border:0"></iframe>`;
-    box.dataset.pdfBusy='0';
-    return;
-  }
+ 
 
   box.innerHTML='<div class="muted" style="padding:12px">Memuat materi PDF...</div>';
   ensurePdfJs(async(pdfjsLib)=>{
@@ -1336,7 +1342,9 @@ function ensurePdfJs(cb){
       return;
     }
     try{
-      const pdf=await pdfjsLib.getDocument(blobUrl).promise;
+      const bytes=pdfSourceToBytes(rawSrc);
+const srcDoc=bytes ? {data: bytes} : blobUrl;
+const pdf=await pdfjsLib.getDocument(srcDoc).promise;
       const dpr=Math.min(window.devicePixelRatio||1, 3);
       const maxPages=Math.min(pdf.numPages, 25);
       box.innerHTML=`<div class="muted" style="margin-bottom:8px">Total ${pdf.numPages} halaman</div><div id="${boxId}_pages"></div>`;
