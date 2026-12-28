@@ -1152,16 +1152,14 @@ function quizView(k){
  const nextKey=ORDER[ORDER.indexOf(k)+1],nextLabel=nextKey?menuLabel(nextKey,L[nextKey]):'';
  const lastRes=S.lastQuizResult?.[k];
  const latestAtt=z.att.length?z.att[z.att.length-1]:null;
-const rawScore=lastRes?(lastRes.score??lastRes.nilai??lastRes.s):(latestAtt?(latestAtt.s??latestAtt.score??latestAtt.nilai):'-');
-const latestScore=cleanVal(rawScore);
- const cleanVal=(v)=>(v===undefined||v===null||v===''||String(v).trim().toLowerCase()==='undefined')?'-':v;
- const hist=z.att.length?`<div class="muted" style="margin-top:8px">Riwayat percobaan (${z.att.length}x): ${z.att.map((a,i)=>`Percobaan ${i+1}: <b>${cleanVal(a.s??a.score??a.nilai)}</b> (${fmt(a.t)})`).join(' · ')}</div>`:'';
+ const latestScore=lastRes?lastRes.score:(latestAtt?latestAtt.s:'-');
+ const hist=z.att.length?`<div class="muted" style="margin-top:8px">Riwayat percobaan (${z.att.length}x): ${z.att.map((a,i)=>`Percobaan ${i+1}: <b>${a.s}</b> (${fmt(a.t)})`).join(' · ')}</div>`:'';
  if(!qs.length)return `<div class="card">${completed?`<span class="badge bg-ok">🟢 Selesai (Nilai: ${topScore})</span>`:''}<div class="err">Belum ada soal kuis yang diinput oleh Admin. Hubungi Admin.</div></div>`;
  S.qk=k;S.qa=S.qa||{};S.qa[k]=normalizeExamAnswers(S.qa[k]);
  let resultBanner='';
  if(lastRes){
   const benInfo=Number.isFinite(lastRes.correct)?` (Benar ${lastRes.correct} dari ${lastRes.total} soal)`:'';
-  resultBanner=`<div class="res-banner pass"><div class="row" style="justify-content:space-between"><b>✅ Jawaban Kuis Dikirim — Nilai yang Diperoleh: ${cleanVal(lastRes.score??lastRes.nilai??lastRes.s??latestScore)}${benInfo}</b><span class="badge bg-ok">Selesai</span></div><p style="margin:6px 0 0">Anda dapat melanjutkan ke kegiatan berikutnya atau mengulang kuis ini jika ingin meningkatkan nilai.</p></div>`;
+  resultBanner=`<div class="res-banner pass"><div class="row" style="justify-content:space-between"><b>✅ Jawaban Kuis Dikirim — Nilai yang Diperoleh: ${lastRes.score}${benInfo}</b><span class="badge bg-ok">Selesai</span></div><p style="margin:6px 0 0">Anda dapat melanjutkan ke kegiatan berikutnya atau mengulang kuis ini jika ingin meningkatkan nilai.</p></div>`;
  }
 
  const taking=isQuizTakingMode(k,z);
@@ -1324,6 +1322,11 @@ function ensurePdfJs(cb){
   box.dataset.pdfBusy='1';
   const blobUrl=pdfSourceToBlobUrl(rawSrc);
 
+  if(!isMobile){
+    box.innerHTML=`<iframe class="v" src="${blobUrl}" style="width:100%;height:75vh;border:0"></iframe>`;
+    box.dataset.pdfBusy='0';
+    return;
+  }
 
   box.innerHTML='<div class="muted" style="padding:12px">Memuat materi PDF...</div>';
   ensurePdfJs(async(pdfjsLib)=>{
