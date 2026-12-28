@@ -1268,18 +1268,98 @@ async function submitQuiz(k){
 
 /* ============ MATERI MODUL ============ */
 function viewerHtml(x){
- if(x.file){
-  if(/video/.test(x.mime)||/\.(mp4|webm)$/i.test(x.name||''))return `<video class="v" controls controlsList="nodownload" src="${x.file}"></video>`;
-  if(/pdf/.test(x.mime)||/\.pdf$/i.test(x.name||''))return `<iframe class="v" src="${x.file}"></iframe>`;
-  return `<div class="empty">Format ini tidak dapat ditampilkan langsung.</div><a class="btn sm" href="${x.file}" download="${esc(x.name)}">Unduh Materi</a>`;
- }
- const u=x.url||'';let m;
- if(m=u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/))return `<iframe class="v" allowfullscreen src="https://www.youtube.com/embed/${m[1]}"></iframe>`;
- if(m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/))return `<iframe class="v" src="https://drive.google.com/file/d/${m[1]}/preview"></iframe>`;
- if(m=u.match(/docs\.google\.com\/(presentation|document)\/d\/([\w-]+)/))return `<iframe class="v" src="https://docs.google.com/${m[1]}/d/${m[2]}/embed"></iframe>`;
- return `<iframe class="v" src="${esc(u)}"></iframe><div class="muted" style="margin-top:6px">Jika materi tidak tampil, situs sumber tidak mengizinkan embedding. Gunakan "Buka di tab baru".</div>`;
+  if(x.file){
+    if(/video/.test(x.mime)||/\.(mp4|webm)$/i.test(x.name||''))return `<video class="v" controls controlsList="nodownload" src="${x.file}"></video>`;
+    if(/pdf/.test(x.mime)||/\.pdf$/i.test(x.name||'')){
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'') || window.innerWidth <= 768;
+      const pdfId = 'pdf_' + Math.random().toString(36).slice(2, 9);
+      setTimeout(()=>renderPdfSmart(pdfId, x.file, x.name||'materi.pdf', isMobile), 30);
+      return `<div id="${pdfId}" class="pdf-box"><iframe class="v" src="${x.file}"></iframe></div>`;
+    }
+    return `<div class="empty">Format ini tidak dapat ditampilkan langsung.</div><a class="btn sm" href="${x.file}" download="${esc(x.name)}">Unduh Materi</a>`;
+  }
+  const u=x.url||'';let m;
+  if(m=u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/))return `<iframe class="v" allowfullscreen src="https://www.youtube.com/embed/${m[1]}"></iframe>`;
+  if(m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/))return `<iframe class="v" src="https://drive.google.com/file/d/${m[1]}/preview"></iframe>`;
+  if(m=u.match(/docs\.google\.com\/(presentation|document)\/d\/([\w-]+)/))return `<iframe class="v" src="https://docs.google.com/document/d/${m[2]}/embed"></iframe>`;
+  return `<iframe class="v" src="${esc(u)}"></iframe><div class="muted" style="margin-top:6px">Jika materi tidak tampil, situs sumber tidak mengizinkan embedding. Gunakan "Buka di tab baru".</div>`;
 }
-function openMat(n,id){
+let _lastPdfBlobUrl = null;
+function pdfSourceToBlobUrl(src){
+  if(!src)return '';
+  if(src.startsWith('blob:')||src.startsWith('http://')||src.startsWith('https://'))return src;
+  const match = src.match(/^data:([^;]+);base64,(.+)$/s);
+  if(!match)return src;
+  const mime = match[1]||'application/pdf';
+  const b64 = match[2].replace(/\s+/g,'');
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for(let i=0;i<len;i++)bytes[i]=bin.charCodeAt(i);
+  const blob = new Blob([bytes],{type:mime});
+  if(_lastPdfBlobUrl && _lastPdfBlobUrl.startsWith('blob:'))URL.revokeObjectURL(_lastPdfBlobUrl);
+  _lastPdfBlobUrl = URL.createObjectURL(blob);
+  return _lastPdfBlobUrl;
+}
+function ensurePdfJs(cb){
+  if(window.pdfjsLib)return cb(window.pdfjsLib);
+  const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  s.onload=()=>{
+    if(window.pdfjsLib){
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      cb(window.pdfjsLib);
+    }
+  };
+  s.onerror=()=>cb(null);
+  document.head.appendChild(s);
+}
+async function renderPdfSmart(boxId, rawSrc, fileName, isMobile){
+  const box=document.getElementById(boxId);
+  if(!box)return;
+  const blobUrl=pdfSourceToBlobUrl(rawSrc);
+  const iframe=box.querySelector('iframe');
+  if(!isMobile){
+    if(iframe && iframe.src!==blobUrl)iframe.src=blobUrl;
+    return;
+  }
+  box.innerHTML='<div class="muted" style="padding:12px">Memuat materi PDF...</div>';
+  ensurePdfJs(async(pdfjsLib)=>{
+    if(!pdfjsLib){
+      box.innerHTML=`<iframe class="v" src="${blobUrl}"></iframe><div style="margin-top:8px"><a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Buka PDF</a></div>`;
+      return;
+    }
+    try{
+      const loadingTask=pdfjsLib.getDocument(blobUrl);
+      const pdf=await loadingTask.promise;
+      box.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><span class="muted">Halaman 1 dari ${pdf.numPages}</span><a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Buka Penuh</a></div><div id="${boxId}_pages"></div>`;
+      const pagesWrap=document.getElementById(`${boxId}_pages`);
+      const maxPages=Math.min(pdf.numPages,25);
+      for(let p=1;p<=maxPages;p++){
+        const page=await pdf.getPage(p);
+        const containerW=Math.max(280,(box.clientWidth||320)-8);
+        const vp0=page.getViewport({scale:1});
+        const scale=Math.min(1.5,containerW/vp0.width);
+        const vp=page.getViewport({scale});
+        const canvas=document.createElement('canvas');
+        canvas.width=vp.width;canvas.height=vp.height;
+        canvas.style.width='100%';canvas.style.height='auto';canvas.style.display='block';canvas.style.marginBottom='10px';
+        pagesWrap.appendChild(canvas);
+        await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+      }
+      if(pdf.numPages>maxPages){
+        const more=document.createElement('div');
+        more.className='muted';
+        more.style.marginTop='6px';
+        more.innerHTML=`Menampilkan ${maxPages} dari ${pdf.numPages} halaman. <a href="${blobUrl}" target="_blank" rel="noopener">Buka semua halaman</a>`;
+        pagesWrap.appendChild(more);
+      }
+    }catch(e){
+      box.innerHTML=`<iframe class="v" src="${blobUrl}"></iframe><div style="margin-top:8px"><a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Buka PDF</a></div>`;
+    }
+  });
+}
+ function openMat(n,id){
  const x=(DB.mods[n]||[]).find(m=>m.id===id);if(!x)return;
  U.mod=U.mod||{};const m=U.mod[n]=U.mod[n]||{v:[],dur:0,first:now()};
  const wasDone=isDone(U,'mod'+n);
