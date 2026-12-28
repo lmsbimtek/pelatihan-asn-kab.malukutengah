@@ -1297,7 +1297,10 @@ function pdfSourceToBlobUrl(src){
   const bytes = new Uint8Array(len);
   for(let i=0;i<len;i++)bytes[i]=bin.charCodeAt(i);
   const blob = new Blob([bytes],{type:mime});
-  if(_lastPdfBlobUrl && _lastPdfBlobUrl.startsWith('blob:'))URL.revokeObjectURL(_lastPdfBlobUrl);
+  if(_lastPdfBlobUrl && _lastPdfBlobUrl.startsWith('blob:') && _lastPdfBlobUrl!==src){
+    const oldUrl=_lastPdfBlobUrl;
+    setTimeout(()=>URL.revokeObjectURL(oldUrl), 4000);
+  }
   _lastPdfBlobUrl = URL.createObjectURL(blob);
   return _lastPdfBlobUrl;
 }
@@ -1313,49 +1316,56 @@ function ensurePdfJs(cb){
   };
   s.onerror=()=>cb(null);
   document.head.appendChild(s);
-}
-async function renderPdfSmart(boxId, rawSrc, fileName, isMobile){
+}async function renderPdfSmart(boxId, rawSrc, fileName, isMobile){
   const box=document.getElementById(boxId);
-  if(!box)return;
+  if(!box || box.dataset.pdfBusy==='1')return;
+  box.dataset.pdfBusy='1';
   const blobUrl=pdfSourceToBlobUrl(rawSrc);
-  const iframe=box.querySelector('iframe');
+
   if(!isMobile){
-    if(iframe && iframe.src!==blobUrl)iframe.src=blobUrl;
+    box.innerHTML=`<iframe class="v" src="${blobUrl}" style="width:100%;height:75vh;border:0"></iframe>`;
+    box.dataset.pdfBusy='0';
     return;
   }
+
   box.innerHTML='<div class="muted" style="padding:12px">Memuat materi PDF...</div>';
   ensurePdfJs(async(pdfjsLib)=>{
     if(!pdfjsLib){
-      box.innerHTML=`<iframe class="v" src="${blobUrl}"></iframe><div style="margin-top:8px"><a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Buka PDF</a></div>`;
+      box.innerHTML=`<iframe class="v" src="${blobUrl}" style="width:100%;height:75vh;border:0"></iframe>`;
+      box.dataset.pdfBusy='0';
       return;
     }
     try{
-      const loadingTask=pdfjsLib.getDocument(blobUrl);
-      const pdf=await loadingTask.promise;
-      box.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><span class="muted">Halaman 1 dari ${pdf.numPages}</span><a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Buka Penuh</a></div><div id="${boxId}_pages"></div>`;
+      const pdf=await pdfjsLib.getDocument(blobUrl).promise;
+      const dpr=Math.min(window.devicePixelRatio||1, 3);
+      const maxPages=Math.min(pdf.numPages, 25);
+      box.innerHTML=`<div class="muted" style="margin-bottom:8px">Total ${pdf.numPages} halaman</div><div id="${boxId}_pages"></div>`;
       const pagesWrap=document.getElementById(`${boxId}_pages`);
-      const maxPages=Math.min(pdf.numPages,25);
+
       for(let p=1;p<=maxPages;p++){
         const page=await pdf.getPage(p);
-        const containerW=Math.max(280,(box.clientWidth||320)-8);
-        const vp0=page.getViewport({scale:1});
-        const scale=Math.min(1.5,containerW/vp0.width);
-        const vp=page.getViewport({scale});
+        const containerW=Math.max(280, (pagesWrap.clientWidth || box.clientWidth || window.innerWidth - 32));
+        const vpCss=page.getViewport({scale: containerW / page.getViewport({scale:1}).width});
+        const vpRender=page.getViewport({scale: vpCss.scale * dpr});
+
         const canvas=document.createElement('canvas');
-        canvas.width=vp.width;canvas.height=vp.height;
-        canvas.style.width='100%';canvas.style.height='auto';canvas.style.display='block';canvas.style.marginBottom='10px';
+        canvas.width=Math.round(vpRender.width);
+        canvas.height=Math.round(vpRender.height);
+        canvas.style.width='100%';
+        canvas.style.height='auto';
+        canvas.style.display='block';
+        canvas.style.marginBottom='10px';
         pagesWrap.appendChild(canvas);
-        await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
-      }
-      if(pdf.numPages>maxPages){
-        const more=document.createElement('div');
-        more.className='muted';
-        more.style.marginTop='6px';
-        more.innerHTML=`Menampilkan ${maxPages} dari ${pdf.numPages} halaman. <a href="${blobUrl}" target="_blank" rel="noopener">Buka semua halaman</a>`;
-        pagesWrap.appendChild(more);
+
+        await page.render({
+          canvasContext: canvas.getContext('2d'),
+          viewport: vpRender
+        }).promise;
       }
     }catch(e){
-      box.innerHTML=`<iframe class="v" src="${blobUrl}"></iframe><div style="margin-top:8px"><a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Buka PDF</a></div>`;
+      box.innerHTML=`<iframe class="v" src="${blobUrl}" style="width:100%;height:75vh;border:0"></iframe>`;
+    }finally{
+      box.dataset.pdfBusy='0';
     }
   });
 }
