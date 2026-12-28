@@ -1365,7 +1365,7 @@ function ensurePdfJs(cb){
         }).promise;
       }
     }catch(e){
-      box.innerHTML=`<iframe class="v" src="${blobUrl}" style="width:100%;height:75vh;border:0"></iframe>`;
+      box.innerHTML=`<div style="padding:16px;text-align:center"><p class="muted" style="margin-bottom:10px">Pratinjau PDF tidak bisa ditampilkan di mode ini.</p><a href="${blobUrl}" target="_blank" rel="noopener" style="display:inline-block;padding:8px 16px;border-radius:8px;background:#1d6fe8;color:#fff;text-decoration:none">Buka PDF</a></div>`;
     }finally{
       box.dataset.pdfBusy='0';
     }
