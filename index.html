@@ -884,7 +884,7 @@ async function submitExam(k,auto){
      if(Number.isFinite(Number(result?.correct)))U.ex[k].correct=Number(result.correct);
      U.ex[k].score=Number(result.score);
      U.ex[k].start=U.ex[k].start||e.start||now();
-     U.ex[k].end=U.ex[k].end||e.end||now();
+    U.ex[k].end=U.ex[k].end||e.end||now();
 const sNum=Number(U.ex[k].start),eNum=Number(U.ex[k].end);
 U.ex[k].dur=U.ex[k].dur||(Number.isFinite(sNum)&&Number.isFinite(eNum)&&eNum>sNum?Math.max(1,Math.round((eNum-sNum)/1000)):undefined);
      U.ex[k].tabs=Math.max(Number(e.tabs)||0,Number(U.ex[k].tabs)||0);
